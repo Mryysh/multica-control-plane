@@ -1,0 +1,85 @@
+// 小队成员消耗构成：在排行榜与用量维度明细中展开某个小队时显示。
+import { fmtDur, fmtNum, fmtUsd } from "../lib/format";
+import type { SquadMemberUsage } from "../lib/types";
+
+export type SquadMetric = "tokens" | "cost" | "run" | "tasks";
+
+function metricOf(row: SquadMemberUsage, metric: SquadMetric) {
+  if (metric === "cost") return row.cost_usd || 0;
+  if (metric === "run") return row.run_seconds || 0;
+  if (metric === "tasks") return row.tasks || 0;
+  return row.total_tokens || 0;
+}
+
+export function SquadMemberBreakdown({
+  members,
+  metric = "tokens",
+  emptyText = "暂无成员归属明细",
+}: {
+  members: SquadMemberUsage[];
+  metric?: SquadMetric;
+  emptyText?: string;
+}) {
+  if (!members.length) {
+    return <p className="py-2 text-caption text-muted-foreground">{emptyText}</p>;
+  }
+  const sorted = [...members].sort(
+    (a, b) =>
+      metricOf(b, metric) - metricOf(a, metric) ||
+      b.total_tokens - a.total_tokens ||
+      (a.agent_name || "").localeCompare(b.agent_name || "", "zh-CN"),
+  );
+  const withoutUsage = sorted.reduce((n, m) => n + (m.tasks_without_usage || 0), 0);
+  return (
+    <div>
+      <div className="mb-1.5 flex items-center justify-between text-caption text-muted-foreground">
+        <span>成员消耗构成</span>
+        <span>共 {sorted.length} 名成员</span>
+      </div>
+      <div className="overflow-x-auto rounded-lg border border-surface-border">
+        <table className="w-full text-caption">
+          <thead>
+            <tr className="border-b border-table-row-border bg-muted/50 text-muted-foreground">
+              <th className="px-3 py-1.5 text-left font-normal">成员</th>
+              <th className="px-3 py-1.5 text-right font-normal">Token</th>
+              <th className="px-3 py-1.5 text-right font-normal">费用</th>
+              <th className="px-3 py-1.5 text-right font-normal">耗时</th>
+              <th className="px-3 py-1.5 text-right font-normal">运行数</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map((m) => {
+              const tails = [
+                m.failed_tasks ? "失败 " + fmtNum(m.failed_tasks) : "",
+                m.cancelled_tasks ? "取消 " + fmtNum(m.cancelled_tasks) : "",
+              ].filter(Boolean);
+              return (
+                <tr key={m.agent_id || m.agent_name} className="border-b border-table-row-border last:border-b-0">
+                  <td className="px-3 py-1.5">
+                    <span className="font-medium">{m.agent_name || "未知成员"}</span>
+                    {m.is_leader ? (
+                      <span className="ml-1.5 inline-flex shrink-0 rounded-md bg-warning/15 px-1 py-0.5 text-micro font-medium text-warning">
+                        队长
+                      </span>
+                    ) : null}
+                    {m.workspace ? <span className="ml-2 text-muted-foreground">{m.workspace}</span> : null}
+                  </td>
+                  <td className="px-3 py-1.5 text-right tabular-nums">{fmtNum(m.total_tokens)}</td>
+                  <td className="px-3 py-1.5 text-right tabular-nums">{fmtUsd(m.cost_usd)}</td>
+                  <td className="px-3 py-1.5 text-right tabular-nums">{fmtDur(m.run_seconds)}</td>
+                  <td className="px-3 py-1.5 text-right tabular-nums">
+                    {fmtNum(m.tasks)}
+                    {tails.length ? <span className="ml-1 text-muted-foreground">({tails.join(" · ")})</span> : null}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {withoutUsage > 0 ? (
+        <p className="mt-1.5 text-caption text-muted-foreground">未上报用量运行 {fmtNum(withoutUsage)} 次</p>
+      ) : null}
+    </div>
+  );
+}

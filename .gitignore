@@ -1,0 +1,24 @@
+# env & secrets
+.env
+.env.*
+!.env.example
+
+# build output
+/.bin/
+/bin/
+/dist/
+/internal/webassets/dist/
+*.exe
+coverage.out
+
+# frontend
+frontend/node_modules/
+frontend/dist/
+
+# editor / os
+.DS_Store
+Thumbs.db
+
+# embedded frontend build output (keep placeholder)
+cmd/controlplane/web/*
+!cmd/controlplane/web/.gitkeep

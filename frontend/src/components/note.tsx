@@ -1,0 +1,21 @@
+// 提示条：页面级说明与操作结果都用它，别再各页自己写 div。
+// 浅底 + 1px 边框 + 图标 + 13px 正文色；说明用 info / warn，操作成功用 success，失败用 danger。
+import type { ReactNode } from "react";
+import { CircleCheck, Info, TriangleAlert } from "lucide-react";
+
+const TONE = {
+  info: { box: "border-primary/20 bg-primary/5", icon: "text-primary", Icon: Info },
+  warn: { box: "border-warning/30 bg-warning/10", icon: "text-warning", Icon: TriangleAlert },
+  success: { box: "border-success/25 bg-success/5", icon: "text-success", Icon: CircleCheck },
+  danger: { box: "border-destructive/25 bg-destructive/5", icon: "text-destructive", Icon: TriangleAlert },
+} as const;
+
+export function Note({ tone = "info", children }: { tone?: keyof typeof TONE; children: ReactNode }) {
+  const { box, icon, Icon } = TONE[tone];
+  return (
+    <div className={`flex items-start gap-2.5 rounded-lg border px-3.5 py-3 text-label text-foreground ${box}`}>
+      <Icon className={`mt-0.5 size-4 shrink-0 ${icon}`} aria-hidden="true" />
+      <div className="min-w-0">{children}</div>
+    </div>
+  );
+}

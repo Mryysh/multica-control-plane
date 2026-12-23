@@ -1,0 +1,334 @@
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Info } from "lucide-react";
+import { downloadCSV } from "../lib/csv";
+import { withFieldIcon } from "./field";
+import { DEFAULT_PAGE_SIZE, Pager } from "./pager";
+import { EmptyState } from "./ui";
+
+/**
+ * 表头口径说明：ⓘ + 原生 title 提示。
+ *
+ * 用原生 `title` 而不是自绘 tooltip：不需要额外状态，也不会被表格容器的
+ * overflow 裁掉（自绘 tooltip 常被 sticky 表头的 z-index 压住）。
+ */
+function InfoTip({ text }: { text: string }) {
+  return (
+    <span className="ml-1 inline-flex align-middle" title={text}>
+      <Info className="size-3 opacity-50" aria-label={text} />
+    </span>
+  );
+}
+
+export type Col<T> = {
+  key: string;
+  label: string;
+  sort?: (row: T) => string | number;
+  cell: (row: T) => ReactNode;
+  /** 数字列右对齐：表头与单元格一起对齐，否则一列长短不一的数字读起来很散。 */
+  align?: "left" | "right";
+  /**
+   * 列宽。不填的列平分剩余空间。
+   * 数字列一定要给，否则浏览器会把剩余宽度全给文字列（名称一列能撑到半个表格）。
+   */
+  width?: string;
+  /**
+   * 口径说明：表头右侧出一个 ⓘ，悬停显示。
+   *
+   * 参考图的做法。口径复杂的列（缓存命中率、失败率、耗时）只把说明写在页面 Note 里时，
+   * 用户得回滚页面去找；挂在列头上就能在读到这一列时立刻看到。
+   * 只给真正有歧义的列加——每列都有 ⓘ 等于没有。
+   */
+  hint?: string;
+};
+
+
+/**
+ * 表格单元格：内容被裁时自动加 title，悬停显示完整值。
+ *
+ * `overflow-hidden` + `whitespace-nowrap` 会把长文本直接切掉（实测
+ * `custom-local:external-deepseek` 裁 129px、`.multica-agent-builder-…` 裁 256px），
+ * 没有 title 用户就看不到完整值。用 ResizeObserver 在布局后量一次，
+ * 只在真的被裁时设 title——每格都有 title 等于没有。
+ */
+function Cell({ align, children }: { align?: "left" | "right"; children: ReactNode }) {
+  const ref = useRef<HTMLTableCellElement>(null);
+  const [tip, setTip] = useState("");
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setTip(el.scrollWidth > el.clientWidth + 2 ? el.textContent?.trim() || "" : "");
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [children]);
+  return (
+    <td
+      ref={ref}
+      title={tip || undefined}
+      className={`overflow-hidden px-4 py-3 align-middle whitespace-nowrap ${align === "right" ? "text-right tabular-nums" : ""}`}
+    >
+      {children}
+    </td>
+  );
+}
+
+export function PagedTable<T>({
+  rows,
+  cols,
+  rowKey,
+  detail,
+  onRow,
+  exportName,
+  csv,
+  csvHeaders,
+  serverTotal,
+  serverPage,
+  serverPageSize,
+  onServerPage,
+  onServerPageSize,
+  onServerExport,
+  rowActions,
+  summary,
+  prepend,
+}: {
+  rows: T[];
+  cols: Col<T>[];
+  rowKey?: (row: T) => string;
+  detail?: (row: T) => ReactNode;
+  onRow?: (row: T) => void;
+  exportName?: string;
+  csv?: (row: T) => Array<string | number>;
+  /** 导出表头；csv 行比可见列多（带 ID、时间等附加字段）时用它，避免表头与数据错位。 */
+  csvHeaders?: string[];
+  /** 服务端分页：此时 rows 是当前页，total/page/pageSize 由接口提供。 */
+  serverTotal?: number;
+  serverPage?: number;
+  serverPageSize?: number;
+  onServerPage?: (page: number) => void;
+  onServerPageSize?: (size: number) => void;
+  onServerExport?: () => void;
+  /** 行末只读菜单：给出要复制的字段，不涉及写操作。 */
+  rowActions?: (row: T) => Array<{ label: string; value: string }>;
+  /**
+   * 底部合计行：按列 key 给出已格式化的合计值（未给出的列留空）。
+   * 必须由调用方按**全量数据**算好，不能是当前页合计——分页表格里
+   * 「当前页合计」会让用户误读成总量（Carbon 与参考图都明确要求全量）。
+   * 服务端分页时 rows 只有当前页，更必须由接口给。
+   */
+  summary?: Record<string, string>;
+  /** 插在表体最前面的一行或多行（新增行），不参与排序与分页。 */
+  prepend?: ReactNode;
+}) {
+  const [sortKey, setSortKey] = useState("");
+  const [dir, setDir] = useState<"asc" | "desc">("desc");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [open, setOpen] = useState("");
+  const [menuFor, setMenuFor] = useState("");
+  const [copied, setCopied] = useState("");
+  const serverMode = serverTotal !== undefined;
+
+  const sorted = useMemo(() => {
+    if (serverMode) return rows;
+    const col = cols.find((c) => c.key === sortKey && c.sort);
+    if (!col?.sort) return rows;
+    const mul = dir === "asc" ? 1 : -1;
+    return [...rows].sort((a, b) => {
+      const av = col.sort!(a);
+      const bv = col.sort!(b);
+      if (typeof av === "string" || typeof bv === "string") {
+        return String(av).localeCompare(String(bv), "zh-CN") * mul;
+      }
+      return (Number(av) - Number(bv)) * mul;
+    });
+  }, [rows, cols, sortKey, dir, serverMode]);
+
+  const total = serverTotal ?? sorted.length;
+  const size = serverPageSize ?? pageSize;
+  const pages = Math.max(1, Math.ceil(total / size));
+  const cur = serverMode ? (serverPage ?? 1) : Math.min(page, pages);
+  const start = (cur - 1) * size;
+  const slice = serverMode ? rows : sorted.slice(start, start + size);
+  const onPage = onServerPage ?? setPage;
+  const onPageSize = onServerPageSize ?? ((n: number) => {
+    setPageSize(n);
+    setPage(1);
+  });
+  const onExport = onServerExport ?? (
+    csv && exportName
+      ? () => downloadCSV(exportName, csvHeaders ?? cols.map((c) => (typeof c.label === "string" ? c.label : c.key)), sorted.map(csv))
+      : undefined
+  );
+  const clickable = !!onRow || !!detail;
+  // 所有列都给了宽度才用 table-fixed：否则浏览器会把剩余宽度全给文字列。
+  const fixed = cols.every((c) => c.width);
+
+  // 有 prepend（新增行）时即使没有数据也要把表画出来，否则「新增」点了没反应。
+  if (!rows.length && !prepend) return <EmptyState title="没有符合条件的数据" />;
+
+  return (
+    <div>
+      {/* 表格自己滚动：横向 overflow 会创建新的滚动上下文，
+          表头的 sticky 只有相对这个容器才生效，相对页面是不动的。 */}
+      <div className="max-h-[70vh] overflow-auto">
+        <table
+          // 窄屏下 table-fixed 会把列压扁、内容被裁；按列数给一个最小宽度，
+          // 放不下就让容器横向滚动，而不是牺牲可读性。
+          style={{ minWidth: cols.length * 96 }}
+          className={`w-full border-collapse text-left text-label ${fixed ? "table-fixed" : ""}`}
+        >
+          <thead>
+            {/* 表头浅灰底：Codebuddy 参考图的做法。表头与表体同色时，长表往下滚
+                很容易看错行；灰底把「列名」和「数据」分成两个视觉层。
+                Carbon 规范也要求表头行高与表体一致，py-3 两边都是。 */}
+            <tr className="border-b border-table-row-border bg-muted/50 text-caption text-muted-foreground">
+              {cols.map((c) => (
+                <th
+                  key={c.key}
+                  aria-sort={c.sort && !serverMode && sortKey === c.key ? (dir === "asc" ? "ascending" : "descending") : undefined}
+                  style={c.width ? { width: c.width } : undefined}
+                  // 表头字重 400：Codebuddy 实测表头是 12px/400/50% 透明度，
+                  // 靠灰底而不是加粗来区分表头与表体——加粗会让表头抢走数据的注意力。
+                  // 表头内边距 8px 16px、单元格四边 16px，都是 Codebuddy 实测值：
+                  // 表头本来就比单元格矮，不是 bug。早期注释写「Carbon 要求表头行高
+                  // 与表体一致」是误读——Carbon 说的是同一张表内不要混用行高档位。
+                  className={`sticky top-0 z-10 bg-muted px-4 py-2 font-normal whitespace-nowrap ${c.align === "right" ? "text-right" : ""}`}
+                >
+                  {c.sort && !serverMode ? (
+                    <button
+                      type="button"
+                      className="group/sort inline-flex items-center gap-1 hover:text-foreground"
+                      onClick={() => {
+                        setPage(1);
+                        if (sortKey === c.key) setDir(dir === "asc" ? "desc" : "asc");
+                        else {
+                          setSortKey(c.key);
+                          setDir("desc");
+                        }
+                      }}
+                    >
+                      {typeof c.label === "string" ? withFieldIcon(c.label) : c.label}
+                      {sortKey === c.key ? (
+                        dir === "asc" ? (
+                          <ArrowUp className="size-3" />
+                        ) : (
+                          <ArrowDown className="size-3" />
+                        )
+                      ) : (
+                        // 常显：可排序这件事必须一眼看出来，不能等悬停才提示
+                        <ArrowUpDown className="size-3 opacity-35" />
+                      )}
+                    </button>
+                  ) : typeof c.label === "string" ? (
+                    withFieldIcon(c.label)
+                  ) : (
+                    c.label
+                  )}
+                  {/* ⓘ 放在排序按钮外：button 里再嵌可交互元素违反 HTML 规范，也会吞掉 hover。 */}
+                  {c.hint ? <InfoTip text={c.hint} /> : null}
+                </th>
+              ))}
+              {/* 操作列内边距收到 px-1：w-10(40px) 扣掉 px-4(32px) 只剩 8px 内容盒，
+                  20.5px 宽的按钮靠 text-right 溢出到内边距区才看得见。表头同步。 */}
+              {rowActions ? <th className="w-10 px-1 py-2" /> : null}
+            </tr>
+          </thead>
+          <tbody>
+            {prepend}
+            {slice.map((row, i) => {
+              const key = rowKey ? rowKey(row) : String(i);
+              const expanded = detail && open === key;
+              return (
+                <Fragment key={key}>
+                  <tr
+                    className={`border-b border-table-row-border last:border-b-0 ${clickable ? "cursor-pointer hover:bg-muted/40" : ""} ${expanded ? "bg-muted/30" : ""}`}
+                    onClick={
+                      detail
+                        ? () => setOpen(expanded ? "" : key)
+                        : onRow
+                          ? () => onRow(row)
+                          : undefined
+                    }
+                  >
+                    {cols.map((c) => (
+                      <Cell key={c.key} align={c.align}>
+                        {c.cell(row)}
+                      </Cell>
+                    ))}
+                    {rowActions ? (
+                      <td className="relative w-10 px-1 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          aria-label="行操作"
+                          className="rounded-md px-1.5 py-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                          onClick={() => setMenuFor(menuFor === key ? "" : key)}
+                        >
+                          ···
+                        </button>
+                        {menuFor === key ? (
+                          <div className="absolute top-full right-2 z-30 mt-1 w-40 rounded-lg border border-surface-border bg-popover p-1 text-left shadow-[var(--menu-shadow)]">
+                            {rowActions(row).map((a) => (
+                              <button
+                                key={a.label}
+                                type="button"
+                                className="block w-full rounded-md px-2 py-1.5 text-left text-label hover:bg-muted"
+                                onClick={async () => {
+                                  try {
+                                    await navigator.clipboard.writeText(a.value);
+                                    setCopied(key + a.label);
+                                    setTimeout(() => setCopied(""), 1500);
+                                  } catch {
+                                    // 非 HTTPS 环境剪贴板不可用时静默失败，不打断操作
+                                  }
+                                  setMenuFor("");
+                                }}
+                              >
+                                {copied === key + a.label ? "已复制" : a.label}
+                              </button>
+                            ))}
+                          </div>
+                        ) : null}
+                      </td>
+                    ) : null}
+                  </tr>
+                  {expanded ? (
+                    <tr key={key + "-detail"} className="border-b border-table-row-border last:border-b-0">
+                      <td colSpan={cols.length + (rowActions ? 1 : 0)} className="bg-muted/20 px-4 py-3 whitespace-normal">
+                        {detail(row)}
+                      </td>
+                    </tr>
+                  ) : null}
+                </Fragment>
+              );
+            })}
+          </tbody>
+          {summary ? (
+            // 合计行：上边框加粗区分，数值与列同向对齐（Carbon 要求合计与明细列对齐方式相同）。
+            <tfoot>
+              <tr className="border-t-2 border-table-row-border bg-muted/40 font-medium">
+                {cols.map((c, i) => (
+                  <td
+                    key={c.key}
+                    className={`px-4 py-3 whitespace-nowrap tabular-nums ${c.align === "right" ? "text-right" : ""}`}
+                  >
+                    {i === 0 && !summary[c.key] ? "合计" : summary[c.key] || ""}
+                  </td>
+                ))}
+                {rowActions ? <td className="px-3 py-3" /> : null}
+              </tr>
+            </tfoot>
+          ) : null}
+        </table>
+      </div>
+      <Pager
+        total={total}
+        page={cur}
+        pageSize={size}
+        onPage={onPage}
+        onPageSize={onPageSize}
+        onExport={onExport}
+      />
+    </div>
+  );
+}
