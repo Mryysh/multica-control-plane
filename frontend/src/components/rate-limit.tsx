@@ -1,5 +1,4 @@
 // 运行时订阅额度：详情卡片（全部窗口）与列表状态列的紧凑摘要。
-import { Gauge } from "lucide-react";
 import { fmtTime } from "../lib/format";
 import {
   describeRateLimits,
@@ -25,19 +24,19 @@ const FILL_CLASS: Record<RateLimitTone, string> = {
 
 const TONE_TEXT: Record<RateLimitTone, string> = {
   normal: "text-muted-foreground",
-  warning: "text-warning",
+  warning: "text-warning-strong",
   critical: "text-destructive",
 };
 
 export function RateLimitSection({ rateLimits, provider }: { rateLimits?: RuntimeRateLimits | null; provider: string }) {
   if (!runtimeReportsRateLimits(provider)) return null;
-  const title = <Heading icon={Gauge}>订阅额度</Heading>;
+  const title = <Heading>订阅额度</Heading>;
   if (!rateLimits) {
     return (
       <Card title={title}>
         <p className="text-body font-medium">还没有额度数据</p>
         <p className="mt-1 text-caption text-muted-foreground">
-          该运行时下次执行任务时会自动记录。API Key 账号没有套餐额度。
+          该运行时下次执行运行时会自动记录。API Key 账号没有套餐额度。
         </p>
       </Card>
     );
@@ -50,7 +49,7 @@ export function RateLimitSection({ rateLimits, provider }: { rateLimits?: Runtim
       extra={<span className="text-caption text-muted-foreground">{plan}更新于 {fmtTime(rateLimits.observed_at)}</span>}
     >
       {views.length === 0 ? (
-        <p className="text-caption text-muted-foreground">最新快照里没有可显示的额度窗口。</p>
+        <p className="text-caption text-muted-foreground">最近一次上报中没有可显示的额度信息。</p>
       ) : (
         <ul className="space-y-3">
           {views.map((view, i) => {
@@ -109,7 +108,7 @@ export function RateLimitBadge({ rateLimits, provider }: { rateLimits?: RuntimeR
   const usage = rateLimitUsageText(tight);
   if (!usage) return null;
   const text = tight.limited ? "额度已触顶" : "额度 " + rateLimitShortLabel(tight.window) + " " + Math.round(tight.used ?? 0) + "%";
-  const tone = tight.tone === "critical" ? "text-destructive" : tight.tone === "warning" ? "text-warning" : "text-muted-foreground";
+  const tone = tight.tone === "critical" ? "text-destructive" : tight.tone === "warning" ? "text-warning-strong" : "text-muted-foreground";
   return (
     <span className={"mt-0.5 block whitespace-nowrap text-caption " + tone} title={rateLimitVerdict(tight) || usage}>
       {text}

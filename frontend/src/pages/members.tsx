@@ -4,9 +4,11 @@ import { fmtDate, fmtNum, sum } from "../lib/format";
 import type { MemberRow } from "../lib/types";
 import { useLoad } from "../lib/useLoad";
 import { Pill, Sub } from "../components/blocks";
+import { Heading } from "../components/field";
 import { MemberDash } from "../components/member-board";
+import { TableCard } from "../components/section";
 import { PagedTable, type Col } from "../components/table";
-import { Card, SearchBox, Kpi, KpiStrip, LoadingBar, Skeleton, ErrorState } from "../components/ui";
+import { SearchBox, Kpi, KpiStrip, LoadingBar, Skeleton, ErrorState } from "../components/ui";
 import type { PageProps, SearchProps } from "./page-props";
 
 export function MembersPage({ days, reload, noCache, query, onQuery }: PageProps & SearchProps) {
@@ -24,24 +26,28 @@ export function MembersPage({ days, reload, noCache, query, onQuery }: PageProps
     {
       key: "name",
       label: "成员",
-      width: "26%",
-      cell: (m) => (
-        <div>
-          {m.name}
-          <Sub>
-            {[
-              m.oa_account && !(m.name || "").toLowerCase().includes(m.oa_account.toLowerCase()) ? m.oa_account : "",
-              m.email,
-              fmtDate(m.created_at),
-            ].filter(Boolean).join(" · ")}
-          </Sub>
-        </div>
-      ),
+      width: "26.4%",
+      cell: (m) => {
+        const meta = [
+          m.oa_account && !(m.name || "").toLowerCase().includes(m.oa_account.toLowerCase()) ? m.oa_account : "",
+          m.email,
+          fmtDate(m.created_at),
+        ].filter(Boolean).join(" · ");
+        return (
+          <div className="min-w-0">
+            {m.name}
+            {/* 最长邮箱 + 日期会超出列宽（实测 214px / 200px），截断并在悬停时给完整内容。 */}
+            <div title={meta}>
+              <Sub className="truncate">{meta}</Sub>
+            </div>
+          </div>
+        );
+      },
     },
     {
       key: "role",
       label: "角色",
-      width: "15%",
+      width: "26.2%",
       cell: (m) => {
         const bits = [
           m.owner_seats ? `所有者${m.owner_seats > 1 ? ` ×${m.owner_seats}` : ""}` : "",
@@ -54,7 +60,7 @@ export function MembersPage({ days, reload, noCache, query, onQuery }: PageProps
     {
       key: "workspace_count",
       label: "工作区",
-      width: "20%",
+      width: "12%",
       sort: (m) => m.workspace_count,
       align: "right",
       cell: (m) => {
@@ -88,7 +94,7 @@ export function MembersPage({ days, reload, noCache, query, onQuery }: PageProps
     },
     {
       key: "task_count",
-      label: "Agent 运行",
+      label: "智能体运行",
       width: "13%",
       sort: (m) => m.task_count,
       align: "right",
@@ -99,7 +105,7 @@ export function MembersPage({ days, reload, noCache, query, onQuery }: PageProps
         </div>
       ),
     },
-    { key: "active", label: "活跃", width: "13%",  cell: (m) => <Pill on={m.active} /> },
+    { key: "active", label: "活跃", width: "9.4%",  cell: (m) => <Pill on={m.active} /> },
   ];
   if (error) return <ErrorState message={error} onRetry={retry} />;
   if (!data) return <Skeleton />;
@@ -107,12 +113,22 @@ export function MembersPage({ days, reload, noCache, query, onQuery }: PageProps
     <div className="space-y-4">
       <LoadingBar active={loading} />
       <KpiStrip>
-        <Kpi label="成员" value={fmtNum(data.total)} hint={`${fmtNum(data.active)} 个窗口内有产出`} />
+        <Kpi label="成员" value={fmtNum(data.total)} hint={`${fmtNum(data.active)} 人在时间范围内有任务或运行`} />
         <Kpi label="创建任务" value={fmtNum(data.issue_created)} hint={`完成 ${fmtNum(data.issue_done)}`} />
         <Kpi label="智能体运行" value={fmtNum(data.tasks)} hint={data.task_failed ? `失败 ${fmtNum(data.task_failed)} 次` : "名下智能体的执行"} />
       </KpiStrip>
-      <SearchBox value={q} onChange={onQuery} placeholder="搜索用户 / 账号标识 / 邮箱 / 角色 / 工作区" total={items.length} shown={filtered.length} />
-      <Card>
+      <TableCard
+        title={<Heading>成员列表</Heading>}
+        toolbar={
+          <SearchBox
+            value={q}
+            onChange={onQuery}
+            placeholder="搜索用户 / 账号标识 / 邮箱 / 角色 / 工作区"
+            total={items.length}
+            shown={filtered.length}
+          />
+        }
+      >
         <PagedTable
           rows={filtered}
           cols={cols}
@@ -142,7 +158,7 @@ export function MembersPage({ days, reload, noCache, query, onQuery }: PageProps
             m.active ? "活跃" : "静默",
           ]}
         />
-      </Card>
+      </TableCard>
     </div>
   );
 }

@@ -22,7 +22,7 @@ export type RunGroupBy = "type" | "model" | "agent";
 export type RunChartRow = { idx: number; label: string; [key: string]: string | number };
 export type RunChartView = { labels: string[]; rows: RunChartRow[] };
 
-export const RUN_TYPE_LABELS = ["输入", "输出", "缓存读", "缓存写"] as const;
+export const RUN_TYPE_LABELS = ["输入", "输出", "缓存读取", "缓存写入"] as const;
 
 function chartTimeLabel(value: string): string {
   const d = new Date(value);
@@ -96,8 +96,8 @@ function pointSegments(point: RunCostPoint, groupBy: RunGroupBy): Array<[string,
     return [
       ["输入", point.input],
       ["输出", point.output],
-      ["缓存读", point.cache_read],
-      ["缓存写", point.cache_write],
+      ["缓存读取", point.cache_read],
+      ["缓存写入", point.cache_write],
     ];
   }
   if (groupBy === "model") {

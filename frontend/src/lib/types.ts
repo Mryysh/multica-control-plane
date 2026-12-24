@@ -677,6 +677,7 @@ export type HourUsage = {
 /** 客户端活跃汇总：数据源 client_usage_daily，日期按 UTC 自然日。 */
 export type ClientUsageTotals = {
   active_users: number;
+  /** install_id 去重数：接口保留，页面不再展示（口径噪声大，与按人构成不一致）。 */
   active_installs: number;
   web_users: number;
   desktop_users: number;
@@ -697,6 +698,7 @@ export type ClientUsageDay = {
   web_only: number;
   both: number;
   desktop_only: number;
+  /** 当天按 install_id 去重数；接口保留，页面不再展示。 */
   installs: number;
 };
 
@@ -709,7 +711,7 @@ export type ClientVersionRow = {
   version: string;
   /** 按成员窗口内最后使用的版本归属；同一成员每个端只计一次，可按端加总为活跃成员。 */
   users: number;
-  /** 窗口内该版本出现的日活记录数（保留历史使用量）。 */
+  /** 窗口内该版本出现的活跃记录数（保留历史使用量）。 */
   rows: number;
   status: ClientVersionStatus;
   last_active_at?: string | null;
@@ -721,6 +723,7 @@ export type ClientUserRow = {
   email?: string;
   oa_account?: string;
   active_days: number;
+  /** 窗口内按 install_id 去重数；接口保留，页面不再展示。 */
   installs: number;
   web_days: number;
   desktop_days: number;

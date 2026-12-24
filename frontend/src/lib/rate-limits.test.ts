@@ -25,7 +25,7 @@ describe("运行时订阅额度", () => {
     expect(runtimeReportsRateLimits("")).toBe(false);
   });
 
-  it("按用量分档：正常、关注、严重，触顶或 rejected 视为受限", () => {
+  it("按用量分档：正常、关注、严重，用满或 rejected 视为受限", () => {
     const observed = new Date(NOW).toISOString();
     expect(describeRateLimitWindow(windowOf(), observed, NOW)).toMatchObject({ used: 46, tone: "normal", limited: false });
     expect(describeRateLimitWindow(windowOf({ used_percent: 72 }), observed, NOW)).toMatchObject({ tone: "warning" });

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronsUpDown, LogOut, Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
+import { ChevronsUpDown, LogOut, Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
 import { cn } from "./ui";
 
 export type ThemeMode = "system" | "light" | "dark";
@@ -10,7 +10,8 @@ const THEMES: Array<[ThemeMode, string, LucideIcon]> = [
   ["dark", "深色", Moon],
 ];
 
-// 侧栏左下角的账号入口：主题（含跟随系统）与退出登录都收在这里。
+// 侧栏左下角的账号入口：身份直接可见，主题三态做成图标分段，退出登录保持红色文字；
+// 对齐 MiniMax 控制台账户区的信息密度（2026-12-24 按参考页重做）。
 // 管理后台的惯例位置，不随顶栏调整而移动。
 export function UserMenu({
   user,
@@ -50,37 +51,43 @@ export function UserMenu({
         <div
           role="menu"
           aria-label="账号与外观"
-          className="absolute inset-x-2 bottom-full mb-1 rounded-lg border border-surface-border bg-popover p-1 shadow-[var(--floating-shadow)]"
+          className="absolute inset-x-2 bottom-full mb-1.5 rounded-xl border border-surface-border bg-popover p-1.5 shadow-[var(--floating-shadow)]"
         >
-          {roleLabel ? (
-            <p className="px-2 pt-1.5 pb-1 text-micro text-muted-foreground">
-              当前身份：{roleLabel}
-            </p>
-          ) : null}
-          <p className="px-2 pt-1 pb-1.5 text-micro font-medium tracking-wide text-muted-foreground uppercase">主题</p>
-          {THEMES.map(([key, label, Icon]) => (
-            <button
-              key={key}
-              type="button"
-              role="menuitemradio"
-              aria-checked={theme === key}
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-body hover:bg-muted"
-              onClick={() => {
-                onTheme(key);
-                setOpen(false);
-              }}
-            >
-              <Icon className="size-3.5 shrink-0 text-muted-foreground" />
-              <span className="flex-1 text-left">{label}</span>
-              {theme === key ? <Check className="size-3.5 shrink-0 text-primary" /> : null}
-            </button>
-          ))}
+          <div className="px-2 pt-1 pb-2">
+            <p className="truncate text-label font-medium text-foreground">{user || "账号"}</p>
+            <p className="mt-0.5 truncate text-micro text-muted-foreground">{roleLabel || "已登录"}</p>
+          </div>
+          <div className="my-1 border-t border-border" />
+          <div className="px-2 py-1.5">
+            <p className="mb-1.5 text-micro font-medium text-muted-foreground">主题</p>
+            <div className="flex items-center gap-0.5 rounded-lg bg-muted p-0.5" role="group" aria-label="主题">
+              {THEMES.map(([key, label, Icon]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={theme === key}
+                  aria-label={label}
+                  title={label}
+                  className={cn(
+                    "flex h-7 flex-1 items-center justify-center rounded-md transition-colors",
+                    theme === key
+                      ? "bg-foreground text-background"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                  onClick={() => onTheme(key)}
+                >
+                  <Icon className="size-3.5" />
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="my-1 border-t border-border" />
           <form method="post" action="/logout">
             <button
               type="submit"
               role="menuitem"
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-body text-destructive hover:bg-muted"
+              className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-label text-destructive hover:bg-destructive/10"
             >
               <LogOut className="size-3.5 shrink-0" />
               退出登录
@@ -93,15 +100,20 @@ export function UserMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         className={cn(
-          "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-body hover:bg-sidebar-accent/60",
+          "flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-sidebar-accent/60",
           open && "bg-sidebar-accent",
         )}
         onClick={() => setOpen(!open)}
       >
-        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-caption font-medium text-foreground">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand/12 text-label font-semibold text-brand">
           {initial}
         </span>
-        <span className="min-w-0 flex-1 truncate text-left">{user || "账号"}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-label leading-5 font-medium text-foreground">{user || "账号"}</span>
+          {roleLabel ? (
+            <span className="block truncate text-micro leading-4 text-muted-foreground">{roleLabel}</span>
+          ) : null}
+        </span>
         <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" />
       </button>
     </div>

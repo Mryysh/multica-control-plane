@@ -131,10 +131,10 @@ func (s *Server) probeInstances(ctx context.Context) []opsInstance {
 			Name:      "Multica 主服务",
 			Role:      "multica",
 			Status:    store.OpsStatusUnknown,
-			Summary:   "尚未配置 MULTICA_API_URL，无法探测主服务；下方队列与数据更新情况仍可查看。",
+			Summary:   "尚未配置 MULTICA_API_URL，无法检测主服务；下方队列与数据更新情况仍可查看。",
 			CheckedAt: time.Now().UTC(),
 			Checks: []opsCheck{{
-				Key: "config", Label: "探测配置", Status: store.OpsStatusUnknown,
+				Key: "config", Label: "检测配置", Status: store.OpsStatusUnknown,
 				Detail: "需要部署维护人配置管理服务地址与凭证",
 			}},
 		})
@@ -360,9 +360,9 @@ func buildQueueView(q store.OpsQueue, err error) opsQueueView {
 		case stale > 0 && wait >= store.QueueBadAfter:
 			fresh := q.Queued - stale
 			if fresh > 0 {
-				v.Summary = fmt.Sprintf("有 %d 个任务滞留超过 15 分钟仍未执行（最久已等待 %s），另外 %d 个任务在正常排队。", stale, humanSpan(wait), fresh)
+				v.Summary = fmt.Sprintf("有 %d 个任务排队超过 15 分钟仍未执行（最久已等待 %s），另外 %d 个任务在正常排队。", stale, humanSpan(wait), fresh)
 			} else {
-				v.Summary = fmt.Sprintf("当前没有新任务排队；有 %d 个任务滞留超过 15 分钟仍未执行，最久的已等待 %s。", stale, humanSpan(wait))
+				v.Summary = fmt.Sprintf("当前没有新任务排队；有 %d 个任务排队超过 15 分钟仍未执行，最久的已等待 %s。", stale, humanSpan(wait))
 			}
 			v.Hint = queueStaleHint(q.OldestTask)
 		case q.Dispatched > 0 && dispatchWait >= store.QueueBadAfter:
@@ -394,7 +394,7 @@ func queueStaleHint(task *store.OpsQueueTask) string {
 	if task.WorkspaceName != "" {
 		where = "（工作区「" + task.WorkspaceName + "」）"
 	}
-	return fmt.Sprintf("滞留最久的是智能体「%s」%s的任务；请检查该智能体对应的运行时是否在线；若任务已不需要，可在 Multica 中取消。", agent, where)
+	return fmt.Sprintf("等待最久的是智能体「%s」%s的任务；请检查该智能体对应的运行时是否在线；若任务已不需要，可在 Multica 中取消。", agent, where)
 }
 
 // ── 数据新鲜度 ─────────────────────────────────────────────

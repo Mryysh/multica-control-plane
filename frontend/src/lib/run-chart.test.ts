@@ -127,7 +127,7 @@ describe("运行费用走势", () => {
       }),
     ]);
     const byType = buildRunSeriesView(points, "type");
-    expect(byType.labels).toEqual(["输入", "输出", "缓存读", "缓存写"]);
+    expect(byType.labels).toEqual(["输入", "输出", "缓存读取", "缓存写入"]);
     expect(byType.rows[0].s0).toBeCloseTo(0.5);
     expect(byType.rows[0].s1).toBeCloseTo(0.5);
 

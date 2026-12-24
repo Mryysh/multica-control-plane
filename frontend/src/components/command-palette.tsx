@@ -140,7 +140,7 @@ function CommandDialog({
         role="dialog"
         aria-modal="true"
         aria-label="全局搜索"
-        className="mx-auto flex max-h-[70vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-surface-border bg-popover shadow-[var(--floating-shadow)]"
+        className="mx-auto flex max-h-[70vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-surface-border bg-popover shadow-[var(--floating-shadow)]"
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="flex items-center gap-2 border-b border-border px-4">
@@ -148,7 +148,7 @@ function CommandDialog({
           <input
             ref={inputRef}
             value={query}
-            placeholder="搜索页面、工作区、智能体、成员或模块"
+            placeholder="搜索页面 / 工作区 / 智能体 / 成员 / 模块"
             aria-label="全局搜索"
             className="h-12 min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground"
             onChange={(event) => {
@@ -199,7 +199,7 @@ function CommandDialog({
                       >
                         <span className="min-w-0 truncate">
                           {row.label}
-                          {row.hint ? <span className="ml-2 text-caption text-faint-foreground">{row.hint}</span> : null}
+                          {row.hint ? <span className="ml-2 text-caption text-muted-foreground">{row.hint}</span> : null}
                         </span>
                         {index === active ? <CornerDownLeft className="size-3.5 shrink-0" /> : null}
                       </button>

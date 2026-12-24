@@ -1,7 +1,6 @@
 // 错误：失败运行有多少、什么时候发生、坏在哪一类、影响谁。
 // 口径：只数完成 + 失败的运行；主动取消不是错误，不进失败数也不进失败率分母。
 import { useState, type CSSProperties } from "react";
-import { AlertTriangle, BarChart3, CircleAlert, Layers, Users } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { getJSON } from "../lib/api";
 import { downloadCSV } from "../lib/csv";
@@ -11,6 +10,7 @@ import type { AgentFailure, ErrorReport, FailureDay, SquadFailure } from "../lib
 import { useLoad } from "../lib/useLoad";
 import { useUrlParam } from "../lib/url-state";
 import { Collapsible } from "../components/blocks";
+import { FailureBreakdown } from "../components/failure-breakdown";
 import { Heading } from "../components/field";
 import { DEFAULT_PAGE_SIZE, Pager } from "../components/pager";
 import { Button } from "../components/button";
@@ -43,26 +43,23 @@ export function ErrorsPage({ days, reload, noCache, projectId = "", squadId = ""
       <LoadingBar active={loading} />
       <KpiStrip cols={3}>
         <Kpi
-          label={`失败运行 · ${days}天`}
+          label={`失败运行 · 近 ${days} 天`}
           value={fmtNum(t.failed)}
-          icon={<AlertTriangle className="size-3.5" />}
           hint={`完成 + 失败共 ${fmtNum(t.total)} 次`}
         />
         <Kpi
-          label={`失败率 · ${days}天`}
+          label={`失败率 · 近 ${days} 天`}
           value={fmtFailRate(t.failed, t.total)}
-          icon={<CircleAlert className="size-3.5" />}
           hint={`${fmtNum(t.total)} 次中失败 ${fmtNum(t.failed)} 次`}
         />
         <Kpi
-          label={`受影响智能体 · ${days}天`}
+          label={`受影响智能体 · 近 ${days} 天`}
           value={fmtNum(agents.length)}
-          icon={<Users className="size-3.5" />}
           hint={worst ? `最多 ${worst.agent_name} · ${fmtNum(worst.failed)} 次` : "没有智能体失败"}
         />
       </KpiStrip>
       {/* 失败率口径全站只在这里说明一次：失败 ÷（完成 + 失败），取消不进分母。 */}
-      <Note>失败率不含已取消的运行；失败数包含未启动即失败的运行（如排队超时），因此会多于用量页的失败运行数。</Note>
+      <Note>失败率不含已取消的运行；失败次数包含还没开始执行就失败的运行（如排队超时），所以会比用量页的失败次数多。</Note>
       {t.total > 0 && t.total < MIN_RATE_SAMPLE ? (
         <Note tone="warn">所选时间范围内运行不足 {MIN_RATE_SAMPLE} 次，失败率参考价值有限。</Note>
       ) : null}
@@ -81,10 +78,13 @@ export function ErrorsPage({ days, reload, noCache, projectId = "", squadId = ""
   );
 }
 
+const ERROR_GRAIN_VALUES: readonly ("daily" | "weekly")[] = ["daily", "weekly"];
+
 function ErrorTrend({ daily, days }: { daily: FailureDay[]; days: number }) {
   const range = rangeOf(days);
   const weeklyOnly = range.daily === false;
-  const [dim, setDim] = useState<"daily" | "weekly">(weeklyOnly ? "weekly" : "daily");
+  // 天/周粒度是页级视图，写入 URL，刷新/复制链接可复现。
+  const [dim, setDim] = useUrlParam<"daily" | "weekly">("errGrain", "daily", ERROR_GRAIN_VALUES);
   const grain = weeklyOnly ? "weekly" : dim;
   const series = grain === "weekly" ? foldFailureWeekly(daily) : daily;
   const classes = usedClasses(series.map((d) => d.classes || {}));
@@ -98,7 +98,7 @@ function ErrorTrend({ daily, days }: { daily: FailureDay[]; days: number }) {
   });
   return (
     <Card
-      title={<Heading icon={BarChart3}>{grain === "weekly" ? "每周错误" : "每日错误"}</Heading>}
+      title={<Heading>{grain === "weekly" ? "每周错误" : "每日错误"}</Heading>}
       extra={
         range.weekly && !weeklyOnly ? (
           <Seg value={dim} onChange={setDim} options={[["daily", "按天"], ["weekly", "按周"]]} />
@@ -164,9 +164,9 @@ function FailureMix({ report }: { report: ErrorReport }) {
   if (!total) return null;
   return (
     <Card
-      title={<Heading icon={Layers}>失败构成 · {fmtNum(total)}</Heading>}
+      title={<Heading>失败构成 · {fmtNum(total)}</Heading>}
       extra={
-        <Button variant="outline" size="sm" onClick={() => setShowReasons(!showReasons)}>
+        <Button variant="outline" size="md" aria-expanded={showReasons} onClick={() => setShowReasons(!showReasons)}>
           {showReasons ? "收起错误码" : "展开错误码"}
         </Button>
       }
@@ -192,27 +192,7 @@ function FailureMix({ report }: { report: ErrorReport }) {
           </Collapsible>
         </div>
       ) : (
-        <div className="space-y-2.5">
-          <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted">
-            {classes.map((c) => (
-              <div
-                key={c.name}
-                className="h-full"
-                title={`${classLabel(c.name)} ${fmtNum(c.count)}`}
-                style={{ width: `${(c.count / total) * 100}%`, backgroundColor: classColor(c.name) }}
-              />
-            ))}
-          </div>
-          <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-            {classes.map((c) => (
-              <li key={c.name} className="flex items-center gap-1.5">
-                <span className="size-2 shrink-0 rounded-sm" style={{ background: classColor(c.name) }} />
-                <span className="text-caption">{classLabel(c.name)}</span>
-                <span className="text-caption tabular-nums text-muted-foreground">{fmtNum(c.count)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <FailureBreakdown classes={classes} />
       )}
     </Card>
   );
@@ -282,7 +262,7 @@ function Offenders({ rows, squads }: { rows: AgentFailure[]; squads: SquadFailur
   const colClass = (k: SortBy) => "text-right " + (k === sortBy ? "font-medium text-foreground" : "text-muted-foreground");
   return (
     <Card
-      title={<Heading icon={Users}>{"问题最多的" + label}</Heading>}
+      title={<Heading>{"问题最多的" + label}</Heading>}
       extra={
         <div className="flex flex-wrap items-center gap-2">
           {canGroup ? (

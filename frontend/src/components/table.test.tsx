@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeAll, describe, expect, it } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { PagedTable, type Col } from "./table";
 
 // jsdom 不实现 ResizeObserver，这里补一个空实现给单元格溢出检测用。
@@ -34,5 +34,105 @@ describe("PagedTable 可访问排序", () => {
     expect(th?.getAttribute("aria-sort")).toBe("descending");
     fireEvent.click(button);
     expect(th?.getAttribute("aria-sort")).toBe("ascending");
+  });
+
+  it("可指定初始排序并回调排序变化，表头箭头与默认行序一致", () => {
+    const onSortChange = vi.fn();
+    const { container } = render(
+      <PagedTable
+        rows={rows}
+        rowKey={(x) => x.id}
+        cols={cols}
+        initialSort={{ key: "count", dir: "asc" }}
+        onSortChange={onSortChange}
+      />,
+    );
+    const button = within(container).getByRole("button", { name: /数量/ });
+    expect(button.closest("th")?.getAttribute("aria-sort")).toBe("ascending");
+    const names = () => [...container.querySelectorAll("tbody tr td:first-child")].map((td) => td.textContent);
+    expect(names()).toEqual(["b", "a"]);
+    fireEvent.click(button);
+    expect(button.closest("th")?.getAttribute("aria-sort")).toBe("descending");
+    expect(names()).toEqual(["a", "b"]);
+    expect(onSortChange).toHaveBeenLastCalledWith({ key: "count", dir: "desc" });
+  });
+
+  it("表头与单元格使用饱满排版：13px/500 表头、14px 表体、16px 横向留白", () => {
+    const { container } = render(<PagedTable rows={rows} rowKey={(x) => x.id} cols={cols} />);
+    expect(container.querySelector("table")?.className).toContain("text-body");
+    const th = container.querySelector("thead th");
+    expect(th?.className).toContain("px-4");
+    expect(th?.className).toContain("py-3");
+    expect(th?.className).toContain("font-medium");
+    const td = container.querySelector("tbody td");
+    expect(td?.className).toContain("px-4");
+    expect(td?.className).toContain("py-3.5");
+  });
+
+  it("表格使用圆角细边框容器、问号说明图标与有标题的操作列", () => {
+    const hinted: Col<Row>[] = [{ key: "name", label: "名称", hint: "名称口径", cell: (x) => x.name }, ...cols];
+    const { container } = render(
+      <PagedTable
+        rows={rows}
+        rowKey={(x) => x.id}
+        cols={hinted}
+        rowActions={(x) => [{ label: "复制名称", value: x.name }]}
+      />,
+    );
+    const wrap = container.querySelector(".overflow-x-auto");
+    expect(wrap?.className).toContain("rounded-xl");
+    expect(wrap?.className).toContain("border");
+    expect(wrap?.className).not.toContain("max-h-");
+    expect(wrap?.className).not.toContain("overflow-auto");
+    expect(wrap?.className).not.toContain("overflow-y-");
+    const firstTh = container.querySelector("thead th");
+    expect(firstTh?.className).not.toContain("sticky");
+    expect(firstTh?.firstElementChild?.className).toContain("items-center");
+    const tipIcon = firstTh?.querySelector("svg");
+    expect(tipIcon?.getAttribute("aria-label")).toBe("名称口径");
+    expect(tipIcon?.getAttribute("class")).toMatch(/circle-(help|question)/);
+    expect(screen.getByRole("columnheader", { name: "操作" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "更多操作" }).length).toBeGreaterThan(0);
+    expect(screen.queryByText("···")).toBeNull();
+  });
+
+  it("行操作菜单挂在 body 上，不撑出表格容器滚动", () => {
+    const { container } = render(
+      <PagedTable
+        rows={rows}
+        rowKey={(x) => x.id}
+        cols={cols}
+        rowActions={(x) => [{ label: "复制名称", value: x.name }]}
+      />,
+    );
+    const wrap = container.querySelector(".overflow-x-auto");
+    fireEvent.click(within(container).getAllByRole("button", { name: "更多操作" })[0]);
+    const menu = screen.getByRole("menu");
+    expect(document.body.contains(menu)).toBe(true);
+    expect(wrap?.contains(menu)).toBe(false);
+    expect(screen.getByRole("menuitem", { name: "复制名称" })).toBeTruthy();
+  });
+
+  it("按分页条数完整展开，不做容器内纵向滚动", () => {
+    const many: Row[] = Array.from({ length: 12 }, (_, i) => ({
+      id: String(i + 1),
+      name: "成员 " + (i + 1),
+      count: i,
+    }));
+    const { container } = render(
+      <PagedTable rows={many} rowKey={(x) => x.id} cols={cols} exportName="成员" csv={(x) => [x.name]} />,
+    );
+    expect(container.querySelectorAll("tbody tr")).toHaveLength(10);
+    const q = within(container);
+    const nav = q.getByRole("navigation", { name: "分页" });
+    expect(nav.className).toContain("mt-4");
+    expect(nav.className).not.toContain("border-t");
+    expect(q.getByRole("button", { name: /导出 CSV/ }).className).toContain("h-8");
+    expect(q.getByRole("button", { name: /导出 CSV/ }).className).toContain("bg-foreground");
+    expect(q.getByRole("button", { name: /10 条\/页/ }).className).toContain("h-8");
+    expect(q.getByRole("button", { name: "下一页" }).className).toContain("h-8");
+    fireEvent.click(q.getByRole("button", { name: "下一页" }));
+    expect(container.querySelectorAll("tbody tr")).toHaveLength(2);
+    expect(q.getByText("共 12 条数据")).toBeTruthy();
   });
 });

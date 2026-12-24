@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, Info } from "lucide-react";
+import { createPortal } from "react-dom";
+import { ArrowDown, ArrowUp, ArrowUpDown, CircleHelp, MoreHorizontal } from "lucide-react";
 import { downloadCSV } from "../lib/csv";
-import { withFieldIcon } from "./field";
 import { DEFAULT_PAGE_SIZE, Pager } from "./pager";
 import { EmptyState } from "./ui";
 
@@ -9,12 +9,15 @@ import { EmptyState } from "./ui";
  * 表头口径说明：ⓘ + 原生 title 提示。
  *
  * 用原生 `title` 而不是自绘 tooltip：不需要额外状态，也不会被表格容器的
- * overflow 裁掉（自绘 tooltip 常被 sticky 表头的 z-index 压住）。
+ * 横向滚动裁掉。
  */
 function InfoTip({ text }: { text: string }) {
   return (
-    <span className="ml-1 inline-flex align-middle" title={text}>
-      <Info className="size-3 opacity-50" aria-label={text} />
+    <span
+      className="inline-flex shrink-0 cursor-help items-center text-muted-foreground/60 hover:text-muted-foreground"
+      title={text}
+    >
+      <CircleHelp className="size-3.5" aria-label={text} />
     </span>
   );
 }
@@ -66,7 +69,7 @@ function Cell({ align, children }: { align?: "left" | "right"; children: ReactNo
     <td
       ref={ref}
       title={tip || undefined}
-      className={`overflow-hidden px-4 py-3 align-middle whitespace-nowrap ${align === "right" ? "text-right tabular-nums" : ""}`}
+      className={`overflow-hidden px-4 py-3.5 align-middle whitespace-nowrap ${align === "right" ? "text-right tabular-nums" : ""}`}
     >
       {children}
     </td>
@@ -91,6 +94,8 @@ export function PagedTable<T>({
   rowActions,
   summary,
   prepend,
+  initialSort,
+  onSortChange,
 }: {
   rows: T[];
   cols: Col<T>[];
@@ -101,6 +106,10 @@ export function PagedTable<T>({
   csv?: (row: T) => Array<string | number>;
   /** 导出表头；csv 行比可见列多（带 ID、时间等附加字段）时用它，避免表头与数据错位。 */
   csvHeaders?: string[];
+  /** 初始排序列与方向：调用方自带默认排序时用它，让表头箭头与默认行序一致。 */
+  initialSort?: { key: string; dir: "asc" | "desc" };
+  /** 排序变化回调（含方向）：调用方需要跟随当前排序列时使用。 */
+  onSortChange?: (sort: { key: string; dir: "asc" | "desc" }) => void;
   /** 服务端分页：此时 rows 是当前页，total/page/pageSize 由接口提供。 */
   serverTotal?: number;
   serverPage?: number;
@@ -120,14 +129,40 @@ export function PagedTable<T>({
   /** 插在表体最前面的一行或多行（新增行），不参与排序与分页。 */
   prepend?: ReactNode;
 }) {
-  const [sortKey, setSortKey] = useState("");
-  const [dir, setDir] = useState<"asc" | "desc">("desc");
+  const [sortKey, setSortKey] = useState(initialSort?.key ?? "");
+  const [dir, setDir] = useState<"asc" | "desc">(initialSort?.dir ?? "desc");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [open, setOpen] = useState("");
-  const [menuFor, setMenuFor] = useState("");
+  // 行操作菜单挂到 body 并固定定位：表格容器有横向滚动（overflow-x-auto 会把
+  // overflow-y 计算成 auto），菜单留在容器里会在最后一行撑出纵向滚动条并被裁切。
+  const [menu, setMenu] = useState<{ key: string; top: number; left: number } | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState("");
   const serverMode = serverTotal !== undefined;
+
+  useEffect(() => {
+    if (!menu) return;
+    const onPointer = (e: PointerEvent) => {
+      const t = e.target instanceof Element ? e.target : null;
+      if (t && (menuRef.current?.contains(t) || t.closest("[data-row-actions]"))) return;
+      setMenu(null);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenu(null);
+    };
+    const onViewportChange = () => setMenu(null);
+    window.addEventListener("pointerdown", onPointer, true);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", onViewportChange, true);
+    window.addEventListener("resize", onViewportChange);
+    return () => {
+      window.removeEventListener("pointerdown", onPointer, true);
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", onViewportChange, true);
+      window.removeEventListener("resize", onViewportChange);
+    };
+  }, [menu]);
 
   const sorted = useMemo(() => {
     if (serverMode) return rows;
@@ -169,69 +204,64 @@ export function PagedTable<T>({
 
   return (
     <div>
-      {/* 表格自己滚动：横向 overflow 会创建新的滚动上下文，
-          表头的 sticky 只有相对这个容器才生效，相对页面是不动的。 */}
-      <div className="max-h-[70vh] overflow-auto">
+      {/* 按分页条数完整展开，不做容器内纵向滚动；只有窄屏横向放不下时
+          才由容器横向滚动（对齐 MiniMax 用量明细与 CodeBuddy 成员用量）。 */}
+      <div className="table-scroll overflow-x-auto rounded-xl border border-surface-border">
         <table
           // 窄屏下 table-fixed 会把列压扁、内容被裁；按列数给一个最小宽度，
           // 放不下就让容器横向滚动，而不是牺牲可读性。
           style={{ minWidth: cols.length * 96 }}
-          className={`w-full border-collapse text-left text-label ${fixed ? "table-fixed" : ""}`}
+          className={`w-full border-collapse text-left text-body ${fixed ? "table-fixed" : ""}`}
         >
           <thead>
-            {/* 表头浅灰底：Codebuddy 参考图的做法。表头与表体同色时，长表往下滚
-                很容易看错行；灰底把「列名」和「数据」分成两个视觉层。
-                Carbon 规范也要求表头行高与表体一致，py-3 两边都是。 */}
-            <tr className="border-b border-table-row-border bg-muted/50 text-caption text-muted-foreground">
+            {/* 表头浅灰底：把「列名」和「数据」分成两个视觉层（CodeBuddy / MiniMax 参考）。
+                表头随页面滚动、不吸顶；表格本身不做容器内纵向滚动。 */}
+            <tr className="border-b border-table-row-border bg-muted text-label text-muted-foreground">
               {cols.map((c) => (
                 <th
                   key={c.key}
                   aria-sort={c.sort && !serverMode && sortKey === c.key ? (dir === "asc" ? "ascending" : "descending") : undefined}
                   style={c.width ? { width: c.width } : undefined}
-                  // 表头字重 400：Codebuddy 实测表头是 12px/400/50% 透明度，
-                  // 靠灰底而不是加粗来区分表头与表体——加粗会让表头抢走数据的注意力。
-                  // 表头内边距 8px 16px、单元格四边 16px，都是 Codebuddy 实测值：
-                  // 表头本来就比单元格矮，不是 bug。早期注释写「Carbon 要求表头行高
-                  // 与表体一致」是误读——Carbon 说的是同一张表内不要混用行高档位。
-                  className={`sticky top-0 z-10 bg-muted px-4 py-2 font-normal whitespace-nowrap ${c.align === "right" ? "text-right" : ""}`}
+                  // 表头按 MiniMax 开放平台用量明细表实测校准：13px / 500 / px-4 py-3（约 42px 高），
+                  // 浅灰底 + 比表体小一号，既饱满又不抢数据注意力。
+                  // 表体 14px / px-4 py-3.5：单行约 48px，双行约 64px；横向 16px 适配 1280 视口。
+                  className={`px-4 py-3 font-medium whitespace-nowrap ${c.align === "right" ? "text-right" : ""}`}
                 >
-                  {c.sort && !serverMode ? (
-                    <button
-                      type="button"
-                      className="group/sort inline-flex items-center gap-1 hover:text-foreground"
-                      onClick={() => {
-                        setPage(1);
-                        if (sortKey === c.key) setDir(dir === "asc" ? "desc" : "asc");
-                        else {
+                  <div className={`flex items-center gap-1.5 ${c.align === "right" ? "justify-end" : ""}`}>
+                    {c.sort && !serverMode ? (
+                      <button
+                        type="button"
+                        className="group/sort inline-flex items-center gap-1 hover:text-foreground"
+                        onClick={() => {
+                          setPage(1);
+                          const nextDir = sortKey === c.key ? (dir === "asc" ? "desc" : "asc") : "desc";
                           setSortKey(c.key);
-                          setDir("desc");
-                        }
-                      }}
-                    >
-                      {typeof c.label === "string" ? withFieldIcon(c.label) : c.label}
-                      {sortKey === c.key ? (
-                        dir === "asc" ? (
-                          <ArrowUp className="size-3" />
+                          setDir(nextDir);
+                          onSortChange?.({ key: c.key, dir: nextDir });
+                        }}
+                      >
+                        {c.label}
+                        {sortKey === c.key ? (
+                          dir === "asc" ? (
+                            <ArrowUp className="size-3.5" />
+                          ) : (
+                            <ArrowDown className="size-3.5" />
+                          )
                         ) : (
-                          <ArrowDown className="size-3" />
-                        )
-                      ) : (
-                        // 常显：可排序这件事必须一眼看出来，不能等悬停才提示
-                        <ArrowUpDown className="size-3 opacity-35" />
-                      )}
-                    </button>
-                  ) : typeof c.label === "string" ? (
-                    withFieldIcon(c.label)
-                  ) : (
-                    c.label
-                  )}
-                  {/* ⓘ 放在排序按钮外：button 里再嵌可交互元素违反 HTML 规范，也会吞掉 hover。 */}
-                  {c.hint ? <InfoTip text={c.hint} /> : null}
+                          // 常显：可排序这件事必须一眼看出来，不能等悬停才提示
+                          <ArrowUpDown className="size-3.5 opacity-35" />
+                        )}
+                      </button>
+                    ) : (
+                      <span>{c.label}</span>
+                    )}
+                    {/* 问号说明放在排序按钮外：button 里再嵌可交互元素违反 HTML 规范，也会吞掉 hover。 */}
+                    {c.hint ? <InfoTip text={c.hint} /> : null}
+                  </div>
                 </th>
               ))}
-              {/* 操作列内边距收到 px-1：w-10(40px) 扣掉 px-4(32px) 只剩 8px 内容盒，
-                  20.5px 宽的按钮靠 text-right 溢出到内边距区才看得见。表头同步。 */}
-              {rowActions ? <th className="w-10 px-1 py-2" /> : null}
+              {/* 操作列内边距收到 px-1：w-12(48px) 扣掉 px-1 两侧留白后，28px 按钮居中可容纳。表头同步。 */}
+              {rowActions ? <th className="w-12 px-1 py-3 text-center font-medium whitespace-nowrap">操作</th> : null}
             </tr>
           </thead>
           <tbody>
@@ -257,44 +287,70 @@ export function PagedTable<T>({
                       </Cell>
                     ))}
                     {rowActions ? (
-                      <td className="relative w-10 px-1 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
+                      <td className="relative w-12 px-1 py-2.5 align-middle text-center" onClick={(e) => e.stopPropagation()}>
                         <button
                           type="button"
-                          aria-label="行操作"
-                          className="rounded-md px-1.5 py-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                          onClick={() => setMenuFor(menuFor === key ? "" : key)}
+                          aria-label="更多操作"
+                          title="更多操作"
+                          data-row-actions="true"
+                          className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                          onClick={(e) => {
+                            if (menu?.key === key) {
+                              setMenu(null);
+                              return;
+                            }
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            const actions = rowActions(row);
+                            const width = 160;
+                            const height = actions.length * 30 + 10;
+                            const left = Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8));
+                            const top =
+                              rect.bottom + 4 + height > window.innerHeight - 8
+                                ? Math.max(8, rect.top - height - 4)
+                                : rect.bottom + 4;
+                            setMenu({ key, top, left });
+                          }}
                         >
-                          ···
+                          <MoreHorizontal className="size-4" aria-hidden="true" />
                         </button>
-                        {menuFor === key ? (
-                          <div className="absolute top-full right-2 z-30 mt-1 w-40 rounded-lg border border-surface-border bg-popover p-1 text-left shadow-[var(--menu-shadow)]">
-                            {rowActions(row).map((a) => (
-                              <button
-                                key={a.label}
-                                type="button"
-                                className="block w-full rounded-md px-2 py-1.5 text-left text-label hover:bg-muted"
-                                onClick={async () => {
-                                  try {
-                                    await navigator.clipboard.writeText(a.value);
-                                    setCopied(key + a.label);
-                                    setTimeout(() => setCopied(""), 1500);
-                                  } catch {
-                                    // 非 HTTPS 环境剪贴板不可用时静默失败，不打断操作
-                                  }
-                                  setMenuFor("");
-                                }}
+                        {menu?.key === key
+                          ? createPortal(
+                              <div
+                                ref={menuRef}
+                                role="menu"
+                                className="fixed z-50 w-40 rounded-lg border border-surface-border bg-popover p-1 text-left shadow-[var(--menu-shadow)]"
+                                style={{ top: menu.top, left: menu.left }}
                               >
-                                {copied === key + a.label ? "已复制" : a.label}
-                              </button>
-                            ))}
-                          </div>
-                        ) : null}
+                                {rowActions(row).map((a) => (
+                                  <button
+                                    key={a.label}
+                                    type="button"
+                                    role="menuitem"
+                                    className="block w-full rounded-md px-2 py-1.5 text-left text-label hover:bg-muted"
+                                    onClick={async () => {
+                                      try {
+                                        await navigator.clipboard.writeText(a.value);
+                                        setCopied(key + a.label);
+                                        setTimeout(() => setCopied(""), 1500);
+                                      } catch {
+                                        // 非 HTTPS 环境剪贴板不可用时静默失败，不打断操作
+                                      }
+                                      setMenu(null);
+                                    }}
+                                  >
+                                    {copied === key + a.label ? "已复制" : a.label}
+                                  </button>
+                                ))}
+                              </div>,
+                              document.body,
+                            )
+                          : null}
                       </td>
                     ) : null}
                   </tr>
                   {expanded ? (
                     <tr key={key + "-detail"} className="border-b border-table-row-border last:border-b-0">
-                      <td colSpan={cols.length + (rowActions ? 1 : 0)} className="bg-muted/20 px-4 py-3 whitespace-normal">
+                      <td colSpan={cols.length + (rowActions ? 1 : 0)} className="bg-muted/20 px-4 py-4 whitespace-normal">
                         {detail(row)}
                       </td>
                     </tr>
@@ -310,12 +366,12 @@ export function PagedTable<T>({
                 {cols.map((c, i) => (
                   <td
                     key={c.key}
-                    className={`px-4 py-3 whitespace-nowrap tabular-nums ${c.align === "right" ? "text-right" : ""}`}
+                    className={`px-4 py-3.5 whitespace-nowrap tabular-nums ${c.align === "right" ? "text-right" : ""}`}
                   >
                     {i === 0 && !summary[c.key] ? "合计" : summary[c.key] || ""}
                   </td>
                 ))}
-                {rowActions ? <td className="px-3 py-3" /> : null}
+                {rowActions ? <td className="w-12 px-1 py-3.5" /> : null}
               </tr>
             </tfoot>
           ) : null}

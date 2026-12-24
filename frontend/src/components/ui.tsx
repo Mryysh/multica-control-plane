@@ -4,7 +4,6 @@ import { Button } from "./button";
 import { extendTailwindMerge } from "tailwind-merge";
 import { type ReactNode } from "react";
 import { fmtNum } from "../lib/format";
-import { fieldIcon } from "./field";
 
 /**
  * 合并 class。必须给 twMerge 声明自定义字号类，否则它会把 `text-label`
@@ -38,12 +37,18 @@ export function KpiStrip({
   cols = 4,
   flush = false,
   exact = false,
+  dense = false,
+  radius = "2xl",
 }: {
   children: ReactNode;
   cols?: 3 | 4 | 5;
   flush?: boolean;
   /** 卡片本身很窄时用：固定列数，避免 auto-fit 掉成两行、右边空一截。 */
   exact?: boolean;
+  /** 半宽卡里塞 4 格时收窄格内边距（px-4），为 28px 大数字留出宽度；首格仍与卡片标题左对齐。 */
+  dense?: boolean;
+  /** 弹窗内嵌的指标带用 xl，与弹窗内其它容器同档（Modal 自身是 2xl）。 */
+  radius?: "2xl" | "xl";
 }) {
   return (
     <div
@@ -60,7 +65,11 @@ export function KpiStrip({
         // of a card, to separate related content」，full-width 只用于可展开区域。
         // inset-y-4 用 margin 实现（absolute + margin 才对），所以写 my-4。
         "grid overflow-hidden [&>*+*]:relative [&>*+*]:before:absolute [&>*+*]:before:inset-y-0 [&>*+*]:before:left-0 [&>*+*]:before:my-4 [&>*+*]:before:w-px [&>*+*]:before:bg-border [&>*+*]:before:content-['']",
-        flush ? "-mx-6 [&>div]:px-6" : "rounded-2xl border border-border bg-card",
+        flush
+          ? dense
+            ? "-mx-4 [&>div]:px-4"
+            : "-mx-6 [&>div]:px-6"
+          : `${radius === "xl" ? "rounded-xl" : "rounded-2xl"} border border-border bg-card`,
       )}
     >
       {children}
@@ -81,8 +90,9 @@ const KPI_DOT: Record<string, string> = {
 // 两条竖线夹在中间会把一排数字「切」出突兀的段落（用户 2026-12-04 指出）。
 // 参考图能这么用，是因为它整条 KPI 带都没有分隔线、只靠竖线分格——前提不同。
 
-// KPI 三行堆叠，对齐 Multica 官方 KpiCard：标签独占一行、数值一行、副文案一行。
-// 标签与数值放同一行时基线会随图标高度漂移，不同卡片标签长度不同还会让数值错位。
+// KPI 三行堆叠：标签独占一行、数值一行、副文案一行。
+// 标签不再挂指标图标：参考站 CodeBuddy / MiniMax 的 KPI 都是纯文字标签配大号数字，
+// 每个指标都配图标会让同一页里侧栏、卡片、KPI 重复出现同一个图标（2026-12-24 用户反馈）。
 // 字号只用 token class，不写任意值——官方 type scale 是为了消灭「几十个字号」而设的。
 // 不用官方的 uppercase：官方面向英文，大写是 eyebrow 的常规做法；中文界面里大写
 // 对汉字无效，却会把 Token 变成 TOKEN、P50 保持 P50，同排标签反而更不齐。
@@ -90,40 +100,43 @@ export function Kpi({
   label,
   value,
   hint,
-  icon,
   delta,
   tone,
   spark,
+  onClick,
+  active = false,
+  compact = false,
 }: {
   label: ReactNode;
   value: string;
   hint?: ReactNode;
-  icon?: ReactNode;
   delta?: ReactNode;
+  /** 窄卡（半宽卡里并排 4 格）降一档字号（20px），并配合 KpiStrip dense 使用。 */
+  compact?: boolean;
   /** 标签前的小色点，用于区分同组指标的性质（在线/离线、本地/云）。 */
   tone?: "ok" | "info" | "warn" | "danger";
   /** 迷你趋势线的数值序列；少于 2 个点自动不画。 */
   spark?: number[];
+  /** 可点击的汇总格（如筛选型指标卡）：渲染为 button，并用 aria-pressed 表达选中。 */
+  onClick?: () => void;
+  active?: boolean;
 }) {
-  return (
-    // px-6 与 Card 的 p-6 一致：KPI 条独立成卡时，标签与下方卡片的标题
-    // 同一条左基准线（24px），整页只有一条对齐线。
-    // 不设 min-h：2026-12-07 试过 min-h-[144px] 让全站带等高，结果没有趋势线的
-    // 格底部留了 33px 空白（实测内容 111px、格高 144px），用户指出「很大一截冗余空白」。
-    // 等高由 KpiStrip 的 items-stretch 保证——同一条带内各格等高就够了，
-    // 不同带按各自内容收高，不该互相撑。
-    <div className="flex min-w-0 flex-col gap-1.5 bg-card px-6 py-4">
-      <div className="flex items-center gap-1.5 text-micro leading-[15px] font-medium text-muted-foreground">
+  const className = cn(
+    "flex min-w-0 flex-col gap-1.5 bg-card px-6 py-4",
+    onClick && "text-left transition-colors",
+    onClick && (active ? "bg-accent" : "hover:bg-muted/50"),
+  );
+  const content = (
+    <>
+      <div className="flex items-center gap-1.5 text-caption leading-4 font-medium text-muted-foreground">
         {tone ? <span className={`size-1.5 shrink-0 rounded-full ${KPI_DOT[tone]}`} /> : null}
-        {icon || (typeof label === "string" ? fieldIcon(label) : null)}
         {label}
       </div>
-      {/* gap-1：Codebuddy 实测数值与分母间距 4px。原来 gap-2（8px）让
-          「$0.49 ↓51%」读起来像两个独立数字，不像「数值 + 变化」。
-          不用 leading-none：它把行高压到 20px，与 token 的 28px 冲突
-          （Codebuddy 实测数值行 28px），数字上下贴得太紧。 */}
-      <div className="flex items-baseline gap-1">
-        <div className="text-kpi font-semibold tracking-tight tabular-nums">{value}</div>
+      {/* gap-x-1：数值与环比的水平间距 4px，读作「数值 + 变化」而不是两个数字；
+          用 token 自带行高（28px 字号 / 36px 行高）而不是 leading-none，数字上下不贴边。 */}
+      {/* flex-wrap：极端长数值 + 环比放不下一行时让环比折到下一行，不挤出卡片。 */}
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-1 gap-y-0">
+        <div className={cn(compact ? "text-title leading-7" : "text-kpi", "font-semibold tracking-tight tabular-nums")}>{value}</div>
         {delta ? <span className="shrink-0 text-caption tabular-nums">{delta}</span> : null}
       </div>
       {/* 副文案不固定高度：min-h-[32px] 会让只有一行的格多出 16px 空白。
@@ -135,13 +148,24 @@ export function Kpi({
           <div className="space-y-0.5 text-caption leading-4 text-muted-foreground">{hint}</div>
         )
       ) : null}
-      {/* 趋势线放最后：放在数值与副文案之间会把副文案挤成两行
-          （费用那条「按价目估算 $1.50 · 缓存节省 $4.66」就被挤断过）。
-          不给趋势线留占位：min-h 已经保证带高一致，留占位会让没有趋势线的
-          格底部出现大片空白（实测 24px）。 */}
-      {spark ? <Spark values={spark} /> : null}
-    </div>
+      {/* 趋势线放最后并 mt-auto 吸底：同一排 KPI 格等高，但副文案一行 / 两行不一，
+          不吸底会让五条趋势线高低错位（2026-12-24 用户指出）。
+          数据点不足 2 个时 Spark 不画，也不留占位。 */}
+      {spark && spark.filter((v) => Number.isFinite(v)).length >= 2 ? (
+        <div className="mt-auto">
+          <Spark values={spark} />
+        </div>
+      ) : null}
+    </>
   );
+  if (onClick) {
+    return (
+      <button type="button" aria-pressed={active} className={className} onClick={onClick}>
+        {content}
+      </button>
+    );
+  }
+  return <div className={className}>{content}</div>;
 }
 
 /**
@@ -263,7 +287,7 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
       <CircleAlert className="size-5 text-destructive" />
       <p className="max-w-md text-label text-foreground">{message}</p>
       {onRetry ? (
-        <Button variant="outline" size="sm" onClick={onRetry}>
+        <Button variant="primary" size="md" onClick={onRetry}>
           重试
         </Button>
       ) : null}
@@ -283,17 +307,18 @@ export function Card({
 }: {
   title?: ReactNode;
   extra?: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
+  const hasBody = children !== null && children !== undefined && children !== false;
   return (
     <section className="rounded-2xl border border-border bg-card p-6">
       {title || extra ? (
-        <div className="mb-3 flex items-center justify-between gap-3">
+        <div className={`flex items-center justify-between gap-3${hasBody ? " mb-3" : ""}`}>
           {title ? <h2 className="text-title-sm font-semibold text-foreground">{title}</h2> : <span />}
           {extra}
         </div>
       ) : null}
-      {children}
+      {hasBody ? children : null}
     </section>
   );
 }
@@ -308,15 +333,15 @@ export function Seg<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div className="inline-flex rounded-md bg-muted p-0.5">
+    <div className="inline-flex items-center rounded-md bg-muted p-0.5">
       {options.map(([k, label]) => (
         <button
           key={k}
           type="button"
           aria-pressed={k === value}
           className={cn(
-            "rounded-md px-2.5 py-1 text-label",
-            k === value ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
+            "h-7 rounded-md px-3 text-label whitespace-nowrap transition-colors",
+            k === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
           )}
           onClick={() => onChange(k)}
         >
@@ -327,47 +352,57 @@ export function Seg<T extends string>({
   );
 }
 
-// 列表页统一的搜索工具条：左边搜索，传了计数就在右边显示「共 N 个 · 筛选后 M 个」。
-// 原先 Toolbar 与 SearchBox 是两套输入框实现，样式各写一份，这里合并成一个。
+// 列表页统一的搜索工具条：搜索框固定占 max-w-sm（384px），同行可放筛选项（children），
+// 放不下自动换行；传了计数就在最右侧显示「共 N 个 · 筛选后 M 个」。
+// 搜索框自身在任意容器都保持 384px（窄屏随容器收缩），不会按 input 固有宽度被挤窄。
 export function SearchBox({
   value,
   onChange,
   placeholder,
   total,
   shown,
+  children,
 }: {
   value: string;
   onChange: (v: string) => void;
   placeholder: string;
   total?: number;
   shown?: number;
+  /** 同排筛选控件（Seg / 下拉 / 已选条件等）：与搜索框同一行，放不下自动换行。 */
+  children?: ReactNode;
 }) {
   const withCount = total !== undefined && shown !== undefined;
+  const hasChildren = children !== undefined && children !== null && children !== false;
+  const field = (
+    <label className="relative block w-full max-w-sm">
+      <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+      <input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="h-8 w-full rounded-md border border-surface-border bg-card pr-9 pl-8 text-label outline-none focus:ring-2 focus:ring-ring"
+      />
+      {/* 有内容才出现的一键清除；按下时不抢输入框焦点 */}
+      {value ? (
+        <button
+          type="button"
+          aria-label="清除搜索"
+          className="absolute top-1/2 right-1.5 flex size-5 -translate-y-1/2 items-center justify-center rounded-full bg-muted-foreground/70 text-card hover:bg-muted-foreground"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => onChange("")}
+        >
+          <X className="size-3" />
+        </button>
+      ) : null}
+    </label>
+  );
+  if (!withCount && !hasChildren) return field;
   return (
-    <div className={withCount ? "flex flex-wrap items-center justify-between gap-3" : ""}>
-      <label className="relative block w-full max-w-sm">
-        <Search className="pointer-events-none absolute top-2 left-2.5 size-3.5 text-muted-foreground" />
-        <input
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder={placeholder}
-          className="h-7 w-full rounded-md border border-surface-border bg-card pr-8 pl-8 text-body outline-none focus:ring-2 focus:ring-ring"
-        />
-        {/* 有内容才出现的一键清除；按下时不抢输入框焦点 */}
-        {value ? (
-          <button
-            type="button"
-            aria-label="清除搜索"
-            className="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded-full bg-muted-foreground/70 text-card hover:bg-muted-foreground"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => onChange("")}
-          >
-            <X className="size-3" />
-          </button>
-        ) : null}
-      </label>
+    <div className="flex w-full flex-wrap items-center gap-2">
+      {field}
+      {hasChildren ? children : null}
       {withCount ? (
-        <span className="text-caption text-muted-foreground">
+        <span className="ml-auto whitespace-nowrap text-caption text-muted-foreground">
           共 {fmtNum(total)} 个 · 筛选后 {fmtNum(shown)} 个
         </span>
       ) : null}
@@ -376,12 +411,12 @@ export function SearchBox({
 }
 
 const RANGES = [
-  { label: "1d", days: 1, weekly: false },
-  { label: "7d", days: 7, weekly: false },
-  { label: "30d", days: 30, weekly: true },
-  { label: "90d", days: 90, weekly: true },
-  { label: "180d", days: 180, weekly: true, daily: false },
-  { label: "365d", days: 365, weekly: true, daily: false },
+  { label: "近 1 天", days: 1, weekly: false },
+  { label: "近 7 天", days: 7, weekly: false },
+  { label: "近 30 天", days: 30, weekly: true },
+  { label: "近 90 天", days: 90, weekly: true },
+  { label: "近 180 天", days: 180, weekly: true, daily: false },
+  { label: "近 365 天", days: 365, weekly: true, daily: false },
 ];
 
 export function rangeOf(days: number) {

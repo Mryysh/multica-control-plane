@@ -992,7 +992,7 @@ func (DemoStore) Ops(context.Context) (OpsSnapshot, error) {
 				Detail:     "最近一条记录在 2 分钟前；没有新记录不代表采集故障",
 			},
 			{
-				Key: "runtimes", Label: "运行时心跳", Feeds: "运行时 / 智能体",
+				Key: "runtimes", Label: "最近上报", Feeds: "运行时 / 智能体",
 				Source: "agent_runtime", Kind: OpsKindDirect,
 				Status: OpsStatusOK, Watermark: &seenAt,
 				LagSeconds: lagSeconds(now, seenAt),
@@ -1007,7 +1007,7 @@ func (DemoStore) Ops(context.Context) (OpsSnapshot, error) {
 		},
 		CrossDimension: OpsCrossDimension{
 			Hours: 720, TotalTokens: 5_698_512, Status: OpsStatusOK,
-			Detail: "五个维度合计一致（5.7M Token）。",
+			Detail: "五个分类汇总一致（5.7M Token）。",
 			Dimensions: []OpsDimensionCheck{
 				{Key: "agent", Label: "按智能体", Tokens: 5_698_512},
 				{Key: "workspace", Label: "按工作区", Tokens: 5_698_512},

@@ -5,7 +5,7 @@ const STATUS_ORDER: Record<ClientVersionStatus, number> = { outdated: 0, latest:
 export function clientVersionStatusLabel(row: Pick<ClientVersionRow, "status" | "version">): string {
   if (row.status === "latest") return "最新";
   if (row.status === "outdated") return "旧版本";
-  return row.version === "(未知)" ? "未知版本" : "无法比较";
+  return row.version === "(未知)" ? "未知版本" : "无法判断";
 }
 
 export function clientVersionStatusTone(status: ClientVersionStatus): "ok" | "warn" | "muted" {

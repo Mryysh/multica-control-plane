@@ -203,16 +203,16 @@ export function lagText(seconds: number | null | undefined) {
   return `${Math.round(s / 86400)} 天`;
 }
 
-// 缺价目提示：个数 + 未计价 Token + 占窗口比例。
+// 未维护价格提示：个数 + 未计入费用的 Token + 占窗口比例。
 // 只说个数时，13 个型号和 13 亿 Token 在总览上长得一样，看不出该不该先处理。
 export function unpricedLabel(u: UsageReport) {
-	// 已标记「不计价」的用量不参与缺价目提醒，避免处理过的型号一直提示。
+	// 已标记「不计价」的用量不参与未维护价格提醒，避免处理过的型号一直提示。
 	const unmapped = (u.unmapped_models || []).filter((m) => !m.ignored);
 	if (!unmapped.length) return "";
 	const tokens = unmapped.reduce((n, m) => n + (m.tokens || 0), 0);
 	const total = u.totals?.total_tokens || 0;
 	const share = total > 0 ? `（${fmtPct(tokens / total)}）` : "";
-	return `${fmtNum(unmapped.length)} 个模型尚未维护价目 · ${fmtNum(tokens)} Token 未计价${share}`;
+	return `${fmtNum(unmapped.length)} 个模型没有维护价格 · ${fmtNum(tokens)} Token 未计入费用${share}`;
 }
 
 // 表格合计行：按传进来的行求和。传什么行就得到什么合计——

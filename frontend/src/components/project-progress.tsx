@@ -46,7 +46,7 @@ export function ProgressSummary({ progress }: { progress: IssueProgress }) {
   return (
     <div className="space-y-2">
       <div className="flex items-baseline gap-2">
-        <span className="text-2xl font-semibold tabular-nums">{progress.percent}%</span>
+        <span className="text-kpi font-semibold tracking-tight tabular-nums">{progress.percent}%</span>
         <span className="text-caption text-muted-foreground">
           {fmtNum(progress.scope)} 个任务中已完成 {fmtNum(progress.completed)} 个
         </span>
@@ -67,7 +67,7 @@ export function ProgressSummary({ progress }: { progress: IssueProgress }) {
             也免得再写一句「不计入进度」——条本身不含它已经表达了。 */}
         {progress.cancelled > 0 ? (
           <span className="inline-flex items-center gap-1.5">
-            <span className="size-2 rounded-sm bg-muted" aria-hidden="true" />
+            <span className="size-2 rounded-sm bg-muted-foreground/20" aria-hidden="true" />
             已取消
             <span className="tabular-nums text-foreground">{fmtNum(progress.cancelled)}</span>
           </span>
@@ -354,31 +354,29 @@ export function ProjectProgressPanel({
 
   const p = data.progress;
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-2">
+    <div className="grid gap-4 lg:grid-cols-2">
       <div className="space-y-3">
-        <div className="text-caption font-medium text-foreground">进度</div>
+        <div className="text-label font-medium text-foreground">进度</div>
         <ProgressSummary progress={p} />
         {data.history.length >= 2 ? <ProgressTrend history={data.history} forecast={data.forecast} dueDate={dueDate} /> : null}
         <ForecastNote progress={p} history={data.history} forecast={data.forecast} dueDate={dueDate} />
       </div>
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-caption font-medium text-foreground">分布</span>
-          <div className="w-40">
-            <Seg
-              value={axis}
-              onChange={setAxis}
-              options={[
-                ["assignee", "负责人"],
-                ["label", "标签"],
-              ]}
-            />
-          </div>
+          <span className="text-label font-medium text-foreground">分布</span>
+          <Seg
+            value={axis}
+            onChange={setAxis}
+            options={[
+              ["assignee", "负责人"],
+              ["label", "标签"],
+            ]}
+          />
         </div>
         {axis === "assignee" ? <AssigneeList rows={data.by_assignee} /> : <LabelList rows={data.by_label} />}
         {axis === "label" ? <Note>任务可同时属于多个标签，标签合计可能大于任务总数。</Note> : null}
         {onNavigate ? (
-          <Button variant="outline" size="sm" onClick={() => onNavigate("stats", title)}>
+          <Button variant="primary" size="md" onClick={() => onNavigate("stats", title)}>
             查看这个模块的用量
           </Button>
         ) : null}

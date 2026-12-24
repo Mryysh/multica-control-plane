@@ -1,19 +1,27 @@
-// 运行时：执行智能体的本机 / 云端进程。列表给出状态与窗口内用量，
+// 运行时：执行智能体的本地 / 云服务进程。列表给出状态与窗口内用量，
 // 点开一行看这台机器在何时消耗、花在哪些智能体和模型上（对齐 Multica 运行时详情）。
 import { axisTicks } from "../components/chart-style";
 import { useState } from "react";
-import { Cpu, ChevronDown, ChevronRight, Gauge, Server } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { getJSON } from "../lib/api";
 import { fmtAxisDate, fmtHitRate, fmtNum, fmtTime, fmtUsd, foldWeekly } from "../lib/format";
-import type { DailyModelUsage, DailyUsage, RuntimeDetail, RuntimeList, RuntimeRow, UsageReport } from "../lib/types";
+import type { DaemonVersionTimeline, DailyModelUsage, DailyUsage, RuntimeDetail, RuntimeList, RuntimeRow, UsageReport } from "../lib/types";
 import { useLoad } from "../lib/useLoad";
 import { useUrlParam } from "../lib/url-state";
 import { BarList } from "../components/bars";
 import { RateLimitBadge, RateLimitSection } from "../components/rate-limit";
 import { Pill, Sub } from "../components/blocks";
-import { RuntimeFleetKpis, RuntimeFleetPanels } from "../components/stats";
+import { RuntimeFleetKpis } from "../components/stats";
+import {
+  RuntimeAnalysisCard,
+  type RuntimeAnalysisTab,
+  type RuntimeVersionsView,
+  type RuntimeVersionsWindow,
+} from "../components/runtime-versions";
+import { TableCard } from "../components/section";
 import { Heading } from "../components/field";
+import { Button } from "../components/button";
 import { Heatmap } from "../components/heatmap";
 import { PagedTable, type Col } from "../components/table";
 import { Card, SearchBox, Kpi, KpiStrip, LoadingBar, Seg, Skeleton, ErrorState } from "../components/ui";
@@ -23,6 +31,9 @@ import type { PageProps, SearchProps } from "./page-props";
 const DEPLOY_LABEL: Record<string, string> = { local: "本地", cloud_service: "云服务", cloud: "云端" };
 const RUNTIME_STATUS_VALUES: readonly string[] = ["", "online", "offline"];
 const RUNTIME_DEPLOY_VALUES: readonly string[] = ["", "local", "cloud_service", "cloud"];
+const RUNTIME_VERSION_VIEW_VALUES: readonly RuntimeVersionsView[] = ["daemon", "tool"];
+const RUNTIME_VERSION_WINDOW_VALUES: readonly RuntimeVersionsWindow[] = ["7", "30"];
+const RUNTIME_ANALYSIS_VALUES: readonly RuntimeAnalysisTab[] = ["version", "runtime"];
 
 function deployOf(x: RuntimeRow) {
   return x.deploy || x.mode || "";
@@ -41,7 +52,7 @@ function runtimeCols(): Col<RuntimeRow>[] {
     {
       key: "name",
       label: "运行时",
-      width: "29%",
+      width: "22.1%",
       cell: (x) => (
         <div className="min-w-0">
           <div className="truncate font-medium" title={x.name}>
@@ -57,13 +68,13 @@ function runtimeCols(): Col<RuntimeRow>[] {
     {
       key: "workspace",
       label: "工作区",
-      width: "9%",
+      width: "10%",
       cell: (x) => <span className="whitespace-nowrap">{x.workspace}</span>,
     },
     {
       key: "deploy",
       label: "部署",
-      width: "8%",
+      width: "7.5%",
       // 只显示部署方式，供应商放 title：两者拼起来会撑宽这一列
       cell: (x) => (
         <span className="whitespace-nowrap" title={x.provider || undefined}>
@@ -82,12 +93,12 @@ function runtimeCols(): Col<RuntimeRow>[] {
         </div>
       ),
     },
-    { key: "last_seen_at", label: "最近心跳", width: "14%", sort: (x) => x.last_seen_at || "", cell: (x) => fmtTime(x.last_seen_at) },
+    { key: "last_seen_at", label: "最近上报", width: "18%", sort: (x) => x.last_seen_at || "", cell: (x) => fmtTime(x.last_seen_at) },
     { key: "agent_count", label: "智能体", width: "8%", sort: (x) => x.agent_count, cell: (x) => fmtNum(x.agent_count), align: "right" },
     {
       key: "tasks",
       label: "运行数",
-      width: "7%",
+      width: "9%",
       sort: (x) => x.tasks,
       align: "right",
       cell: (x) => (
@@ -103,7 +114,7 @@ function runtimeCols(): Col<RuntimeRow>[] {
     {
       key: "total_tokens",
       label: "Token",
-      width: "7%",
+      width: "8.6%",
       sort: (x) => x.total_tokens,
       align: "right",
       cell: (x) => floorText(x.total_tokens ? fmtNum(x.total_tokens) : "—", x.tasks_without_usage),
@@ -111,7 +122,7 @@ function runtimeCols(): Col<RuntimeRow>[] {
     {
       key: "cost_usd",
       label: "费用",
-      width: "8%",
+      width: "8.8%",
       sort: (x) => x.cost_usd,
       align: "right",
       cell: (x) => floorText(x.cost_usd ? fmtUsd(x.cost_usd) : "—", x.tasks_without_usage),
@@ -127,10 +138,19 @@ export function RuntimesPage({ days, reload, noCache, query, onQuery }: PageProp
   const usage = useLoad(`rt-fleet:${days}:${reload}:${noCache}`, (signal) =>
     getJSON<UsageReport>("/api/usage", { days, refresh: noCache, signal }),
   );
+  // 版本分布固定看 30 天：升级进度要跨版本周期才看得出，跟着页面时间范围变
+  // 会让趋势忽长忽短；取不到时只影响版本卡片，不把整页换成错误。
+  const versions = useLoad(`rt-versions:${reload}:${noCache}`, (signal) =>
+    getJSON<DaemonVersionTimeline>("/api/daemon-versions", { days: 30, refresh: noCache, signal }).catch(() => null),
+  );
   // 搜索词受控：从全局搜索跳过来时，直接按名称过滤。
   const q = query;
   const [status, setStatus] = useUrlParam("status", "", RUNTIME_STATUS_VALUES);
   const [deploy, setDeploy] = useUrlParam("deploy", "", RUNTIME_DEPLOY_VALUES);
+  // 版本卡的视图与图表窗口写进 URL，刷新和复制链接能复现同一视图；默认值不写进 URL。
+  const [rvTab, setRvTab] = useUrlParam<RuntimeAnalysisTab>("rv_tab", "version", RUNTIME_ANALYSIS_VALUES);
+  const [rvView, setRvView] = useUrlParam<RuntimeVersionsView>("rv_view", "daemon", RUNTIME_VERSION_VIEW_VALUES);
+  const [rvWin, setRvWin] = useUrlParam<RuntimeVersionsWindow>("rv_win", "30", RUNTIME_VERSION_WINDOW_VALUES);
   if (error) return <ErrorState message={error} onRetry={retry} />;
   if (!data) return <Skeleton />;
 
@@ -163,50 +183,49 @@ export function RuntimesPage({ days, reload, noCache, query, onQuery }: PageProp
         offline={sum.offline}
         local={sum.local}
         cloudService={sum.cloud_service}
-        cloud={sum.cloud}
-        tail={<Kpi label={`近 ${days} 天运行`} value={fmtNum(sum.active)} icon={<Cpu className="size-3.5" />} />}
+        tail={<Kpi label={`近 ${days} 天运行`} value={fmtNum(sum.active)} />}
       />
-      {sum.registrations && sum.registrations > sum.total ? (
-        <p className="mt-2 text-caption text-muted-foreground">
-          已按守护进程 + 供应商去重（自定义运行时按配置区分），共 {fmtNum(sum.registrations)} 条工作区登记；下方列表保留每条登记。
-        </p>
-      ) : null}
-      <SearchBox
-        value={q}
-        onChange={onQuery}
-        placeholder="搜索运行时 / 工作区 / 所有者 / 供应商 / 设备"
-        total={(data.items || []).length}
-        shown={items.length}
+      <RuntimeAnalysisCard
+        list={data}
+        versions={versions.data}
+        loading={versions.loading}
+        usage={usage.data}
+        days={days}
+        analysis={rvTab}
+        onAnalysisChange={setRvTab}
+        view={rvView}
+        onViewChange={setRvView}
+        win={rvWin}
+        onWinChange={setRvWin}
       />
-      <div className="flex flex-wrap items-center gap-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-caption text-muted-foreground">状态</span>
-          {STATUS_FILTERS.map(([v, label]) => (
-            <button
-              key={v}
-              type="button"
-              className={`rounded-full px-2 py-0.5 text-caption ${status === v ? "bg-primary text-primary-foreground" : "bg-muted"}`}
-              onClick={() => setStatus(v)}
+      <TableCard
+        title={<Heading>运行时列表</Heading>}
+        toolbar={
+          <>
+            <SearchBox
+              value={q}
+              onChange={onQuery}
+              placeholder="搜索运行时 / 工作区 / 所有者 / 供应商 / 设备"
+              total={(data.items || []).length}
+              shown={items.length}
             >
-              {label}
-            </button>
-          ))}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-caption text-muted-foreground">部署</span>
-          {DEPLOY_FILTERS.map(([v, label]) => (
-            <button
-              key={v}
-              type="button"
-              className={`rounded-full px-2 py-0.5 text-caption ${deploy === v ? "bg-primary text-primary-foreground" : "bg-muted"}`}
-              onClick={() => setDeploy(v)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-      <Card>
+              <div className="flex items-center gap-2">
+                <span className="text-caption text-muted-foreground">状态</span>
+                <Seg value={status} onChange={setStatus} options={STATUS_FILTERS} />
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-caption text-muted-foreground">部署</span>
+                <Seg value={deploy} onChange={setDeploy} options={DEPLOY_FILTERS} />
+              </div>
+            </SearchBox>
+            {sum.registrations && sum.registrations > sum.total ? (
+              <p className="text-caption text-muted-foreground">
+                同一台机器可在多个工作区分别登记：上方按机器合并计算（自定义运行时会按配置分别计算），下方列表仍保留每条登记（共 {fmtNum(sum.registrations)} 条）。
+              </p>
+            ) : null}
+          </>
+        }
+      >
         <PagedTable
           rows={items}
           rowKey={(x) => x.id}
@@ -235,15 +254,7 @@ export function RuntimesPage({ days, reload, noCache, query, onQuery }: PageProp
             (x.shared_with_names || []).join(" / "),
           ]}
         />
-      </Card>
-      {usage.data ? (
-        <Card
-          title={<Heading icon={Gauge}>运行时分布</Heading>}
-          extra={<span className="text-caption text-muted-foreground">近 {days} 天</span>}
-        >
-          <RuntimeFleetPanels u={usage.data} />
-        </Card>
-      ) : null}
+      </TableCard>
     </div>
   );
 }
@@ -279,24 +290,23 @@ function RuntimeDetailPanel({ id, days }: { id: string; days: number }) {
     <div className="space-y-4">
       <KpiStrip cols={3}>
         <Kpi
-          label={`费用 · ${days}天`}
+          label={`费用 · 近 ${days} 天`}
           value={floorText(fmtUsd(data.cost_usd), data.tasks_without_usage)}
           hint={
             data.tasks_without_usage
               ? `${fmtNum(data.tasks_without_usage)} 次运行未上报用量`
               : delta == null
-                ? "窗口内估算"
+                ? "按所选时间范围估算"
                 : `${delta > 0 ? "+" : ""}${delta}% 对比上期`
           }
         />
         <Kpi
-          label={`缓存节省 · ${days}天`}
+          label={`缓存节省 · 近 ${days} 天`}
           value={fmtUsd(data.cache_savings_usd)}
-          icon={<Gauge className="size-3.5" />}
           hint={`命中率 ${fmtHitRate(data.cache_hit_rate)} · 读取 ${fmtNum(cacheReadTokens)}`}
         />
         <Kpi
-          label={`TOKEN · ${days}天`}
+          label={`Token · 近 ${days} 天`}
           value={floorText(fmtNum(data.total_tokens), data.tasks_without_usage)}
           hint={`输入 ${fmtNum(inputTokens)} · 输出 ${fmtNum(outputTokens)}`}
         />
@@ -307,13 +317,13 @@ function RuntimeDetailPanel({ id, days }: { id: string; days: number }) {
         {data.custom_diy_name ? <span title="自定义名称去掉所有者前缀后的 显示名">自定义名：{data.custom_diy_name}</span> : null}
       </div>
       <RateLimitSection rateLimits={data.rate_limits} provider={data.provider} />
-      <Card title={<Heading icon={Cpu}>时间分布</Heading>}>
+      <Card title={<Heading>时间分布</Heading>}>
         <RuntimeChart daily={data.daily || []} hours={data.by_hour || []} heat={data.heatmap || []} days={days} />
       </Card>
       {/* 按智能体 / 按模型是同一个问题的两种切法，上游用单卡片 + 切换器；
           铺成两张并列卡片会让「共 N 个」这类计数失去可比性。 */}
       <Card
-        title={<Heading icon={Server}>{byDim === "agent" ? "按智能体分摊" : "按模型分摊"}</Heading>}
+        title={<Heading>{byDim === "agent" ? "按智能体统计" : "按模型统计"}</Heading>}
         extra={
           <div className="flex items-center gap-3">
             <span className="text-caption text-muted-foreground">
@@ -346,15 +356,20 @@ function RuntimeDetailPanel({ id, days }: { id: string; days: number }) {
           分页让长表可以跳页，内滚只能一直往下滚。 */}
       {(data.daily_models || []).length ? (
         <Card
-          title={
-            <button
-              type="button"
-              onClick={() => setShowDaily((v) => !v)}
-              className="inline-flex items-center gap-1.5 text-left hover:text-foreground"
-            >
-              {showDaily ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
-              <span className="text-body font-medium">每日明细表</span>
-            </button>
+          title={<Heading>每日明细表</Heading>}
+          extra={
+            <div className="flex items-center gap-2">
+              <span className="text-caption text-muted-foreground">{fmtNum((data.daily_models || []).length)} 行</span>
+              <Button
+                variant="outline"
+                size="md"
+                aria-expanded={showDaily}
+                onClick={() => setShowDaily((v) => !v)}
+              >
+                {showDaily ? "收起明细" : "展开明细"}
+                <ChevronDown className={showDaily ? "size-3.5 rotate-180 transition-transform" : "size-3.5 transition-transform"} />
+              </Button>
+            </div>
           }
         >
           {showDaily ? <DailyModelTable rows={data.daily_models || []} /> : null}
@@ -371,10 +386,10 @@ function DailyModelTable({ rows }: { rows: DailyModelUsage[] }) {
   const cols: Col<DailyModelUsage>[] = [
     { key: "date", label: "日期", sort: (x) => x.date, cell: (x) => x.date },
     { key: "model", label: "模型", cell: (x) => x.model },
-    { key: "input_tokens", label: "输入", sort: (x) => x.input_tokens, cell: (x) => fmtNum(x.input_tokens), align: "right" },
-    { key: "output_tokens", label: "输出", sort: (x) => x.output_tokens, cell: (x) => fmtNum(x.output_tokens), align: "right" },
-    { key: "cache_read_tokens", label: "缓存读", sort: (x) => x.cache_read_tokens, cell: (x) => fmtNum(x.cache_read_tokens), align: "right" },
-    { key: "cache_write_tokens", label: "缓存写", sort: (x) => x.cache_write_tokens, cell: (x) => fmtNum(x.cache_write_tokens), align: "right" },
+    { key: "input_tokens", label: "输入 Token", sort: (x) => x.input_tokens, cell: (x) => fmtNum(x.input_tokens), align: "right" },
+    { key: "output_tokens", label: "输出 Token", sort: (x) => x.output_tokens, cell: (x) => fmtNum(x.output_tokens), align: "right" },
+    { key: "cache_read_tokens", label: "缓存读取 Token", sort: (x) => x.cache_read_tokens, cell: (x) => fmtNum(x.cache_read_tokens), align: "right" },
+    { key: "cache_write_tokens", label: "缓存写入 Token", sort: (x) => x.cache_write_tokens, cell: (x) => fmtNum(x.cache_write_tokens), align: "right" },
     { key: "total_tokens", label: "Token", sort: (x) => x.total_tokens, cell: (x) => fmtNum(x.total_tokens), align: "right" },
     { key: "cost_usd", label: "费用", sort: (x) => x.cost_usd, cell: (x) => fmtUsd(x.cost_usd), align: "right" },
   ];
@@ -387,14 +402,14 @@ const SEGMENTS: Record<ChartMetric, { key: keyof DailyUsage; label: string; colo
   tokens: [
     { key: "input_tokens", label: "输入", color: "var(--chart-1)" },
     { key: "output_tokens", label: "输出", color: "var(--chart-2)" },
-    { key: "cache_read_tokens", label: "缓存读", color: "var(--chart-4)" },
-    { key: "cache_write_tokens", label: "缓存写", color: "var(--chart-3)" },
+    { key: "cache_read_tokens", label: "缓存读取", color: "var(--chart-4)" },
+    { key: "cache_write_tokens", label: "缓存写入", color: "var(--chart-3)" },
   ],
   cost: [
     { key: "cost_input_usd", label: "输入", color: "var(--chart-1)" },
     { key: "cost_output_usd", label: "输出", color: "var(--chart-2)" },
-    { key: "cost_cache_read_usd", label: "缓存读", color: "var(--chart-4)" },
-    { key: "cost_cache_write_usd", label: "缓存写", color: "var(--chart-3)" },
+    { key: "cost_cache_read_usd", label: "缓存读取", color: "var(--chart-4)" },
+    { key: "cost_cache_write_usd", label: "缓存写入", color: "var(--chart-3)" },
   ],
 };
 
@@ -476,18 +491,9 @@ function RuntimeChart({ daily, hours, heat, days }: { daily: DailyUsage[]; hours
             />
           </>
         )}
-        <button
-          type="button"
-          aria-pressed={showHeat}
-          onClick={() => setShowHeat((v) => !v)}
-          className={
-            showHeat
-              ? "rounded-md border border-surface-border bg-muted px-2.5 py-1 text-caption text-foreground"
-              : "rounded-md border border-surface-border px-2.5 py-1 text-caption text-muted-foreground hover:text-foreground"
-          }
-        >
+        <Button variant={showHeat ? "primary" : "outline"} size="md" aria-pressed={showHeat} onClick={() => setShowHeat((v) => !v)}>
           热力图
-        </button>
+        </Button>
       </div>
       {showHeat ? (
         <>

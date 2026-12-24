@@ -35,6 +35,7 @@
     --color-destructive: var(--destructive);
     --color-success: var(--success);
     --color-warning: var(--warning);
+    --color-warning-strong: var(--warning-strong);
     --color-info: var(--info);
     --color-brand: var(--brand);
     --color-brand-foreground: var(--brand-foreground);
@@ -113,10 +114,11 @@
     /* 页面标题：Codebuddy 实测 20px/600/28px */
     --text-title: 20px;
     --text-title--line-height: 28px;
-    /* KPI 数值：Codebuddy 实测 20px/600/行高 28px，与页面标题同档。
-       原来是 22px——比页面标题还大，KPI 数值会抢走页面标题的层级。 */
-    --text-kpi: 20px;
-    --text-kpi--line-height: 28px;
+    /* KPI 数值：2026-12-24 对照 CodeBuddy 研效看板实测 36px/600、MiniMax 标题 28px/600：
+       主指标数字应明显大于页面标题（20px/600），形成「页面标题 → 标签 → 大数字」的层级。
+       5 列 KPI 带按最长数值（$2449.27）实测 28px 能完整放下且留余量。 */
+    --text-kpi: 28px;
+    --text-kpi--line-height: 36px;
     /* 空态大标题 */
     --text-display: 36px;
     --text-display--line-height: 40px;
@@ -239,7 +241,9 @@
     --dv-cat-10: #452D21; /* 棕 */
     /* 「其他」归并桶：中性灰，不得占用语义色。 */
     --dv-cat-other: #8A8F98;
-    --radius: 0.625rem;
+    /* 8px 基准：控件 6px（md）、菜单 8px（lg）、表格容器 12px（xl）、卡片 16px（2xl），
+       对齐 CodeBuddy / MiniMax 实测；0.625rem 会让各档整体偏大。 */
+    --radius: 0.5rem;
     --issue-row-height: 36px;
     --sidebar: oklch(1 0 0);
     --sidebar-foreground: oklch(0.141 0.005 285.823);
@@ -253,6 +257,9 @@
     --brand-foreground: oklch(0.985 0 0);
     --success: oklch(0.55 0.16 145);
     --warning: oklch(0.75 0.16 85);
+    /* 警告色的文字版：--warning 在白底上只有 2.25:1，20px 摘要数字用加深版（实测 4.95:1）。
+       填充、描边与图标仍用 --warning。 */
+    --warning-strong: oklch(0.55 0.14 75);
     --info: oklch(0.55 0.18 250);
     --scrollbar-thumb: oklch(0 0 0 / 10%);
     --scrollbar-thumb-hover: oklch(0 0 0 / 18%);
@@ -341,6 +348,8 @@
     --brand-foreground: oklch(0.985 0 0);
     --success: oklch(0.65 0.15 145);
     --warning: oklch(0.70 0.16 85);
+    /* 深色底上 --warning 已有 6.58:1，文字版再留余量。 */
+    --warning-strong: oklch(0.75 0.15 80);
     --info: oklch(0.65 0.18 250);
     --scrollbar-thumb: oklch(1 0 0 / 8%);
     --scrollbar-thumb-hover: oklch(1 0 0 / 18%);

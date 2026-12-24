@@ -121,9 +121,7 @@ export function RunTimeline({ runs, onSelect }: { runs: TaskRun[]; onSelect?: (r
               ? " · " + fmtNum(activeBar.run.total_tokens) + " Token · " + fmtUsd(activeBar.run.cost_usd)
               : " · 未上报用量"}
           </>
-        ) : (
-          "悬停或聚焦运行条查看详情，点击定位到下方运行记录。"
-        )}
+        ) : null}
       </p>
     </section>
   );

@@ -2,7 +2,6 @@
 // 数据源 client_usage_daily 的 activity_date 由主服务按 UTC 自然日写入，窗口与每日序列都按 UTC 日期。
 // 版本按成员窗口内最后使用的版本归属，可按端加总为活跃成员；旧版本按窗口内观察到的最高可比较版本判断。
 import { useMemo, useState, type ReactNode } from "react";
-import { Activity, Laptop, MonitorSmartphone, Server, TriangleAlert, Users } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { getJSON } from "../lib/api";
 import {
@@ -37,6 +36,8 @@ import { Modal } from "../components/console";
 import { Heading } from "../components/field";
 import { Note } from "../components/note";
 import { ShareBar, ShareLegend } from "../components/share-bar";
+import { MiniMetric as Metric } from "../components/summary";
+import { TableCard } from "../components/section";
 import { PagedTable, type Col } from "../components/table";
 import { Card, EmptyState, ErrorState, Kpi, KpiStrip, LoadingBar, SearchBox, Seg, Skeleton } from "../components/ui";
 import { CHART_AXIS, CHART_BAR_RADIUS, CHART_GRID, CHART_TOOLTIP, axisTicks } from "../components/chart-style";
@@ -51,6 +52,13 @@ const CLIENT_MIX: Array<{ key: "web_only" | "both" | "desktop_only"; label: stri
 
 const CLIENT_VIEW_VALUES = ["all", "outdated"] as const;
 type ClientMemberView = (typeof CLIENT_VIEW_VALUES)[number];
+
+type ClientAnalysisView = "daily" | "mix" | "version";
+const CLIENT_ANALYSIS_OPTIONS: Array<[ClientAnalysisView, string]> = [
+  ["daily", "每日活跃"],
+  ["mix", "客户端构成"],
+  ["version", "版本分布"],
+];
 
 export function clientTypeLabel(type: string) {
   if (type === "desktop") return "桌面端";
@@ -89,7 +97,7 @@ export function clientMixSegments(t: ClientUsageTotals): ShareSegment[] {
   }));
 }
 
-/** 操作系统构成：按日活记录占比（同一成员多设备会计入多条记录），Top 5 + 其他。 */
+/** 操作系统构成：按活跃记录占比（同一成员多设备会计入多条记录），Top 5 + 其他。 */
 export function osSegments(byOs: ClientUsageBreakdown[]): ShareSegment[] {
   return topWithOther(
     byOs,
@@ -152,18 +160,21 @@ function VersionShare({ rows }: { rows: ClientVersionRow[] }) {
             <span className="font-medium">{b.label}</span>
             <span className="text-muted-foreground">合计 {fmtNum(b.totalUsers)} 人</span>
           </div>
-          <ShareBar segments={b.segments} total={b.totalUsers} size="sm" label={b.label + "版本构成占比"} />
-          <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-caption text-muted-foreground">
+          <ShareBar segments={b.segments} total={b.totalUsers} size="lg" label={b.label + "版本构成占比"} />
+          {/* 与「客户端构成 / 操作系统」同一套图例规格：条高 16px、8px 色块、竖排列表、百分比用正文色。 */}
+          <ul className="mt-3 space-y-1.5">
             {(() => {
               const pcts = sharePercents(b.segments.map((s) => s.value), b.totalUsers);
               return b.segments.map((s, i) => (
-                <li key={s.key} className="inline-flex min-w-0 items-center gap-1.5">
-                  <span className="size-2 shrink-0 rounded-sm" style={{ background: s.color }} aria-hidden="true" />
-                  <code className="max-w-40 truncate font-mono text-micro text-foreground" title={s.label}>
-                    {s.label}
-                  </code>
-                  <span className="shrink-0 tabular-nums">
-                    {fmtNum(s.value)} · {pcts[i]}%
+                <li key={s.key} className="flex items-center justify-between gap-3 text-caption">
+                  <span className="inline-flex min-w-0 items-center gap-1.5">
+                    <span className="size-2 shrink-0 rounded-sm" style={{ background: s.color }} aria-hidden="true" />
+                    <code className="truncate font-mono text-caption text-foreground" title={s.label}>
+                      {s.label}
+                    </code>
+                  </span>
+                  <span className="shrink-0 tabular-nums text-muted-foreground">
+                    {fmtNum(s.value)} 人 · <span className="text-foreground">{pcts[i]}%</span>
                   </span>
                 </li>
               ));
@@ -194,7 +205,7 @@ function ClientVersionLines({ user }: { user: ClientUserRow }) {
           <code className="truncate font-mono text-micro">{e.version}</code>
           {e.os && e.os !== "(未知)" ? <span className="shrink-0 text-muted-foreground">· {e.os}</span> : null}
           {e.outdated ? (
-            <span className="shrink-0" title="低于该端窗口内最高版本">
+            <span className="shrink-0" title="低于该端当前最新版本">
               <StatusPill tone="warn">旧</StatusPill>
             </span>
           ) : null}
@@ -216,16 +227,6 @@ function ChipList({ items }: { items: string[] }) {
   );
 }
 
-function Metric({ label, value, sub }: { label: string; value: string; sub?: string }) {
-  return (
-    <div className="min-w-0">
-      <div className="text-caption text-muted-foreground">{label}</div>
-      <div className="mt-0.5 text-title-sm font-semibold tabular-nums">{value}</div>
-      {sub ? <div className="mt-0.5 text-caption text-muted-foreground">{sub}</div> : null}
-    </div>
-  );
-}
-
 function MemberProfileModal({
   user,
   report,
@@ -240,14 +241,14 @@ function MemberProfileModal({
     [user.oa_account || "", user.email || ""].filter(Boolean).join(" · ") || "未记录账号标识或邮箱";
   const attempts = user.probe_attempts || 0;
   const errors = user.probe_errors || 0;
-  const probeText = attempts > 0 ? "成功 " + fmtNum(Math.max(0, attempts - errors)) + " · 失败 " + fmtNum(errors) : "未上报";
+  const probeText = attempts > 0 ? "成功 " + fmtNum(Math.max(0, attempts - errors)) + " · 失败 " + fmtNum(errors) : "—";
   return (
     <Modal
       title={user.name}
       description={desc}
       onClose={onClose}
       footer={
-        <Button variant="ghost" onClick={onClose}>
+        <Button variant="outline" size="md" onClick={onClose}>
           关闭
         </Button>
       }
@@ -261,9 +262,8 @@ function MemberProfileModal({
               value={fmtNum(user.active_days)}
               sub={"Web " + fmtNum(user.web_days) + " 天 · 桌面端 " + fmtNum(user.desktop_days) + " 天"}
             />
-            <Metric label="安装数" value={fmtNum(user.installs)} />
             <Metric label="最近活跃" value={fmtTime(user.last_active_at)} />
-            <Metric label="运行时探活" value={probeText} sub={attempts > 0 ? "来自客户端上报" : "窗口内没有探活记录"} />
+            <Metric label="运行时连接检测" value={probeText} sub={attempts > 0 ? "客户端自动记录" : "所选时间范围内没有检测记录"} />
           </div>
         </section>
 
@@ -293,10 +293,10 @@ function MemberProfileModal({
               })}
             </dl>
           ) : (
-            <p className="text-caption text-muted-foreground">窗口内没有客户端版本记录</p>
+            <p className="text-caption text-muted-foreground">所选时间范围内没有客户端版本记录</p>
           )}
           <p className="mt-2 text-caption text-muted-foreground">
-            版本取该成员窗口内最近一次使用的版本；最新 / 旧版本按同端窗口内最高可比较版本判断。
+            版本取该成员在所选时间范围内最近使用的版本；是否最新，按同一端在所选时间范围内出现过的最高版本判断。
           </p>
         </section>
 
@@ -305,7 +305,7 @@ function MemberProfileModal({
           {(user.workspaces || []).length ? (
             <ChipList items={user.workspaces || []} />
           ) : (
-            <span className="text-caption text-muted-foreground">窗口内没有关联工作区</span>
+            <span className="text-caption text-muted-foreground">所选时间范围内没有关联工作区</span>
           )}
         </section>
       </div>
@@ -434,10 +434,10 @@ function ClientMembersModal({
       onClose={onClose}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="outline" size="md" onClick={onClose}>
             关闭
           </Button>
-          <Button variant="outline" onClick={exportRows} disabled={!rows.length}>
+          <Button variant="primary" size="md" onClick={exportRows} disabled={!rows.length}>
             导出成员名单
           </Button>
         </>
@@ -465,10 +465,7 @@ function ClientActivityChart({ daily, days }: { daily: ClientUsageDay[]; days: n
   );
   const avg = avgDailyUsers(daily, days);
   return (
-    <Card
-      title={<Heading icon={Activity}>每日活跃成员构成</Heading>}
-      extra={<span className="text-caption text-muted-foreground">按 UTC 自然日</span>}
-    >
+    <>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-caption text-muted-foreground">
         <div className="flex flex-wrap gap-3">
           {CLIENT_MIX.map((m) => (
@@ -483,7 +480,7 @@ function ClientActivityChart({ daily, days }: { daily: ClientUsageDay[]; days: n
           {peak.users > 0 ? " · 峰值 " + fmtNum(peak.users) + " 人（" + fmtAxisDate(peak.date) + "）" : ""}
         </span>
       </div>
-      <div className="h-56" role="img" aria-label="每日活跃成员构成堆叠柱">
+      <div className="h-48" role="img" aria-label="每日活跃成员构成堆叠柱">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={rows} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
             <CartesianGrid {...CHART_GRID} />
@@ -499,7 +496,7 @@ function ClientActivityChart({ daily, days }: { daily: ClientUsageDay[]; days: n
                   <div className="rounded-lg border border-surface-border bg-popover px-3 py-2 text-caption shadow-[var(--floating-shadow)]">
                     <div className="mb-1 font-medium">{label}</div>
                     <div>
-                      活跃成员 {fmtNum(row.users)} · 安装 {fmtNum(row.installs)}
+                      活跃成员 {fmtNum(row.users)} 人
                     </div>
                     {(() => {
                       const pcts = sharePercents(CLIENT_MIX.map((m) => row[m.key]), row.users);
@@ -529,9 +526,9 @@ function ClientActivityChart({ daily, days }: { daily: ClientUsageDay[]; days: n
         </ResponsiveContainer>
       </div>
       <p className="mt-2 text-caption text-muted-foreground">
-        堆叠为互斥构成：仅 Web / 双端 / 仅桌面端；同一成员同一天多次打开只计一次。
+        每根柱子按人分成三类：仅 Web、双端（Web 和桌面端都用）、仅桌面端，三类人数相加就是活跃成员。
       </p>
-    </Card>
+    </>
   );
 }
 
@@ -540,6 +537,7 @@ export function ClientsPage({ days, reload, noCache, query, onQuery }: PageProps
     getJSON<ClientUsageReport>("/api/clients", { days, refresh: noCache, signal }),
   );
   const [memberView, setMemberView] = useUrlParam<ClientMemberView>("view", "all", CLIENT_VIEW_VALUES);
+  const [analysisView, setAnalysisView] = useState<ClientAnalysisView>("daily");
   const [selectedVersion, setSelectedVersion] = useState<ClientVersionRow | null>(null);
   const [selectedMember, setSelectedMember] = useState<ClientUserRow | null>(null);
   const [memberList, setMemberList] = useState<{
@@ -575,17 +573,17 @@ export function ClientsPage({ days, reload, noCache, query, onQuery }: PageProps
         fmtNum(gov.outdatedUsers) +
         " 人：Web " +
         fmtNum(gov.outdatedByType.web || 0) +
-        " · 桌面端 " +
+        " 个、桌面端 " +
         fmtNum(gov.outdatedByType.desktop || 0) +
-        "）。"
-      : "当前活跃客户端的版本都可比较且已是最新版本。";
+        " 个）。"
+      : "所选时间范围内出现过的客户端版本都能识别，且都是最新版本。";
 
   const versionCols: Col<ClientVersionRow>[] = [
     { key: "client_type", label: "客户端", width: "10%", sort: (v) => v.client_type, cell: (v) => clientTypeLabel(v.client_type) },
     {
       key: "version",
       label: "版本",
-      width: "26%",
+      width: "25%",
       cell: (v) => (
         <code className="block truncate font-mono text-caption" title={v.version}>
           {v.version}
@@ -597,16 +595,16 @@ export function ClientsPage({ days, reload, noCache, query, onQuery }: PageProps
       label: "状态",
       width: "11%",
       sort: (v) => clientVersionStatusSort(v.status),
-      hint: "「最新」取窗口内观察到的最高版本（版本号按数字段比较）；未上报或非版本号（如 dev）不参与比较。",
+      hint: "「最新」按同一端在所选时间范围内出现过的最高版本判断（按版本号数字比较）；没有上报版本号或无法识别（如 dev）的不参与判断。",
       cell: (v) => <VersionStatusPill row={v} />,
     },
     {
       key: "users",
       label: "用户数",
-      width: "10%",
+      width: "11%",
       sort: (v) => v.users,
       align: "right",
-      hint: "按成员窗口内最后使用的版本归属；同一成员每个端只计一次，可按端加总为该端活跃成员。",
+      hint: "按成员在所选时间范围内最后使用的版本统计；同一个人在每个端只算一次，把同一端的人数相加，就是该端的活跃成员。",
       cell: (v) => fmtNum(v.users),
     },
     {
@@ -619,11 +617,11 @@ export function ClientsPage({ days, reload, noCache, query, onQuery }: PageProps
     },
     {
       key: "rows",
-      label: "日活记录",
+      label: "活跃记录",
       width: "12%",
       sort: (v) => v.rows,
       align: "right",
-      hint: "窗口内该版本出现的日活记录数；同一成员跨版本使用过的记录会分别计入对应版本。",
+      hint: "所选时间范围内这个版本出现的活跃记录数；同一个人用过多个版本，会分别记到对应版本里。",
       cell: (v) => fmtNum(v.rows),
     },
     {
@@ -654,7 +652,7 @@ export function ClientsPage({ days, reload, noCache, query, onQuery }: PageProps
     {
       key: "workspaces",
       label: "工作区",
-      width: "12%",
+      width: "11%",
       cell: (u) => {
         const text = (u.workspaces || []).join("、") || "—";
         return (
@@ -667,7 +665,7 @@ export function ClientsPage({ days, reload, noCache, query, onQuery }: PageProps
     {
       key: "types",
       label: "常用端",
-      width: "9%",
+      width: "8.2%",
       cell: (u) => (
         <span title={"Web " + fmtNum(u.web_days) + " 天 · 桌面端 " + fmtNum(u.desktop_days) + " 天"}>{memberTypeText(u)}</span>
       ),
@@ -675,8 +673,8 @@ export function ClientsPage({ days, reload, noCache, query, onQuery }: PageProps
     {
       key: "clients",
       label: "客户端版本",
-      width: "33%",
-      hint: "取成员窗口内最近一次使用的版本与系统；「旧」表示低于该端窗口内最高可比较版本。",
+      width: "32.8%",
+      hint: "取成员在所选时间范围内最近一次使用的版本与系统；「旧」表示低于该端当前最新版本。",
       cell: (u) => <ClientVersionLines user={u} />,
     },
     {
@@ -690,7 +688,7 @@ export function ClientsPage({ days, reload, noCache, query, onQuery }: PageProps
     {
       key: "last_active_at",
       label: "最近活跃",
-      width: "16%",
+      width: "18%",
       sort: (u) => u.last_active_at || "",
       cell: (u) => fmtTime(u.last_active_at),
     },
@@ -705,7 +703,7 @@ export function ClientsPage({ days, reload, noCache, query, onQuery }: PageProps
       title: "旧版本客户端成员",
       description: (
         <span>
-          窗口内仍有 {fmtNum(gov.outdatedClients)} 个旧版本客户端，涉及 {fmtNum(gov.outdatedUsers)} 人（Web{" "}
+          所选时间范围内仍有 {fmtNum(gov.outdatedClients)} 个旧版本客户端，涉及 {fmtNum(gov.outdatedUsers)} 人（Web{" "}
           {fmtNum(gov.outdatedByType.web || 0)} · 桌面端 {fmtNum(gov.outdatedByType.desktop || 0)}）。
         </span>
       ),
@@ -717,139 +715,124 @@ export function ClientsPage({ days, reload, noCache, query, onQuery }: PageProps
   return (
     <div className="space-y-4">
       <LoadingBar active={loading} />
-      <KpiStrip cols={5}>
+      <KpiStrip cols={4}>
         <Kpi
           label="活跃成员"
           value={fmtNum(t.active_users)}
-          icon={<Users className="size-3.5" />}
-          hint={"仅 Web " + fmtNum(t.web_only_users) + " · 双端 " + fmtNum(t.both_users) + " · 仅桌面端 " + fmtNum(t.desktop_only_users)}
-        />
-        <Kpi
-          label="活跃安装"
-          value={fmtNum(t.active_installs)}
-          icon={<Laptop className="size-3.5" />}
-          hint={"共 " + fmtNum(t.rows) + " 条日活记录"}
+          hint={"Web " + fmtNum(t.web_only_users) + " · 双端 " + fmtNum(t.both_users) + " · 桌面端 " + fmtNum(t.desktop_only_users)}
         />
         <Kpi
           label="日均活跃"
           value={formatAvg(avg)}
-          icon={<Activity className="size-3.5" />}
           hint={"近 " + days + " 天平均每天"}
         />
         <Kpi
           label="旧版本客户端"
           value={fmtNum(gov.outdatedClients)}
-          icon={<TriangleAlert className="size-3.5" />}
           hint={
             gov.outdatedClients > 0
               ? "涉及 " + fmtNum(gov.outdatedUsers) + " 人 · Web " + fmtNum(gov.outdatedByType.web || 0) + " · 桌面端 " + fmtNum(gov.outdatedByType.desktop || 0)
-              : "窗口内版本都可比较且为最新"
+              : "所选时间范围内都是最新版本"
           }
         />
         <Kpi
-          label="运行时探活"
+          label="运行时连接检测"
           value={probe.attempts ? Math.round(probe.success_rate * 100) + "%" : "—"}
-          icon={<Server className="size-3.5" />}
-          hint={probe.attempts ? "成功 " + fmtNum(probe.success) + " · 失败 " + fmtNum(probe.error) : "客户端尚未上报探活结果"}
+          hint={probe.attempts ? "成功 " + fmtNum(probe.success) + " · 失败 " + fmtNum(probe.error) : "客户端还没有上报检测结果"}
         />
       </KpiStrip>
-      <Note>客户端活跃按 UTC 自然日统计；同一成员同一天多次打开只计一次。</Note>
+      <Note>客户端活跃按 UTC 日期统计（即每天北京时间 8:00 换日）；同一成员同一天多次打开只算一次。</Note>
       {t.active_users === 0 ? (
         <Card>
-          <EmptyState title="所选时间范围内暂无客户端活跃数据" hint="客户端登录后会自动上报每日活跃；旧版本客户端或未接入的部署可能没有数据。" />
+          <EmptyState title="所选时间范围内暂无客户端活跃数据" hint="客户端登录后会自动记录活跃情况；使用旧版本客户端或尚未接入的部署，可能还没有数据。" />
         </Card>
       ) : (
         <>
-          <ClientActivityChart daily={data.daily || []} days={days} />
-          <div className="grid gap-4 md:grid-cols-2">
-            <Card
-              title={<Heading icon={Laptop}>客户端构成</Heading>}
-              extra={<span className="text-caption text-muted-foreground">按成员去重</span>}
-            >
-              <div className="flex items-baseline gap-2">
-                <span className="text-2xl font-semibold tabular-nums">{fmtNum(t.active_users)}</span>
-                <span className="text-caption text-muted-foreground">活跃成员</span>
-              </div>
-              <div className="mt-3">
-                <ShareBar segments={mix} size="lg" label="客户端构成占比" />
-                <ShareLegend segments={mix} detailOf={(seg) => fmtNum(seg.value) + " 人"} />
-              </div>
-              <p className="mt-3 text-caption text-muted-foreground">
-                同一成员同时使用 Web 与桌面端计为「双端」，三段互斥且相加等于活跃成员。
-              </p>
-            </Card>
-            <Card
-              title={<Heading icon={MonitorSmartphone}>操作系统</Heading>}
-              extra={<span className="text-caption text-muted-foreground">按日活记录</span>}
-            >
-              <div className="flex items-baseline gap-2">
-                <span className="text-2xl font-semibold tabular-nums">{fmtNum(t.rows)}</span>
-                <span className="text-caption text-muted-foreground">日活记录</span>
-              </div>
-              <div className="mt-3">
-                <ShareBar segments={osShare} size="lg" label="操作系统占比" />
-                <ShareLegend segments={osShare} detailOf={(seg) => seg.detail || fmtNum(seg.value) + " 条"} />
-              </div>
-              <p className="mt-3 text-caption text-muted-foreground">
-                按日活记录占比；同一成员在多台设备或不同系统上使用会计入多条记录。
-              </p>
-            </Card>
-          </div>
           <Card
-            title={<Heading icon={Laptop}>版本分布</Heading>}
-            extra={<span className="text-caption text-muted-foreground">{fmtNum(versionRows.length)} 个版本</span>}
-          >
-            {versionRows.length ? (
-              <div className="mb-4">
-                <Note tone={gov.outdatedClients > 0 ? "warn" : "info"}>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span>
-                      版本基线取窗口内观察到的最高版本：{latestText}。{governanceText}
-                      {gov.unknownClients > 0
-                        ? "另有 " + fmtNum(gov.unknownClients) + " 个客户端版本无法比较（未上报或非版本号）。"
-                        : ""}
-                      点击版本行查看成员并导出名单。
-                    </span>
-                    {gov.outdatedClients > 0 ? (
-                      <button type="button" className="font-medium text-primary hover:underline" onClick={openOutdated}>
-                        查看旧版本成员
-                      </button>
-                    ) : null}
-                  </div>
-                </Note>
-              </div>
-            ) : null}
-            <VersionShare rows={versionRows} />
-            <PagedTable
-              rows={versionRows}
-              rowKey={(v) => v.client_type + "|" + v.version}
-              cols={versionCols}
-              onRow={(v) => setSelectedVersion(v)}
-              rowActions={(v) => [{ label: "复制版本号", value: v.version }]}
-              exportName="客户端版本"
-              csvHeaders={["客户端", "版本", "状态", "用户数", "占比", "日活记录", "最近活跃"]}
-              csv={(v) => [
-                clientTypeLabel(v.client_type),
-                v.version,
-                clientVersionStatusLabel(v),
-                v.users,
-                versionSharePercent(v, t) + "%",
-                v.rows,
-                v.last_active_at || "",
-              ]}
-            />
-          </Card>
-          <SearchBox
-            value={query}
-            onChange={onQuery}
-            placeholder="搜索成员 / 账号标识 / 工作区 / 版本 / 系统"
-            total={allUsers.length}
-            shown={members.length}
-          />
-          <Card
-            title={<Heading icon={Users}>成员活跃</Heading>}
+            title={<Heading>客户端分析</Heading>}
             extra={
-              <div className="flex flex-wrap items-center gap-3">
+              <span className="text-caption text-muted-foreground">
+                {analysisView === "version" ? `${fmtNum(versionRows.length)} 个版本` : `近 ${days} 天`}
+              </span>
+            }
+          >
+            <Seg<ClientAnalysisView> value={analysisView} onChange={setAnalysisView} options={CLIENT_ANALYSIS_OPTIONS} />
+            <div className="mt-3">
+              {analysisView === "daily" ? <ClientActivityChart daily={data.daily || []} days={days} /> : null}
+              {analysisView === "mix" ? (
+                <div className="grid gap-6 md:grid-cols-2 md:divide-x md:divide-border">
+                  <section className="min-w-0 md:pr-6">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-label font-medium text-foreground">客户端构成</h3>
+                      <span className="text-caption text-muted-foreground">同一成员只计一次</span>
+                    </div>
+                    <div className="mt-2 flex items-baseline gap-2">
+                      <span className="text-kpi font-semibold tracking-tight tabular-nums">{fmtNum(t.active_users)}</span>
+                      <span className="text-caption text-muted-foreground">活跃成员</span>
+                    </div>
+                    <div className="mt-3">
+                      <ShareBar segments={mix} size="lg" label="客户端构成占比" />
+                      <ShareLegend segments={mix} detailOf={(seg) => fmtNum(seg.value) + " 人"} />
+                    </div>
+                    <p className="mt-3 text-caption text-muted-foreground">
+                      同一成员 Web 和桌面端都用，就归为「双端」；仅 Web、双端、仅桌面端三类互不重叠，人数相加就是活跃成员。
+                    </p>
+                  </section>
+                  <section className="min-w-0 md:pl-6">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-label font-medium text-foreground">操作系统</h3>
+                      <span className="text-caption text-muted-foreground">按活跃记录</span>
+                    </div>
+                    <div className="mt-2 flex items-baseline gap-2">
+                      <span className="text-kpi font-semibold tracking-tight tabular-nums">{fmtNum(t.rows)}</span>
+                      <span className="text-caption text-muted-foreground">活跃记录</span>
+                    </div>
+                    <div className="mt-3">
+                      <ShareBar segments={osShare} size="lg" label="操作系统占比" />
+                      <ShareLegend segments={osShare} detailOf={(seg) => seg.detail || fmtNum(seg.value) + " 条"} />
+                    </div>
+                    <p className="mt-3 text-caption text-muted-foreground">
+                      按每天的活跃记录统计；同一个人使用多个浏览器或多台设备，会分别记成多条。
+                    </p>
+                  </section>
+                </div>
+              ) : null}
+              {analysisView === "version" ? (
+                <div>
+                  {versionRows.length ? (
+                    <div className="mb-4">
+                      <Note
+                        tone={gov.outdatedClients > 0 ? "warn" : "info"}
+                        action={
+                          gov.outdatedClients > 0 ? (
+                            <Button variant="primary" size="md" onClick={openOutdated}>
+                              查看旧版本成员
+                            </Button>
+                          ) : undefined
+                        }
+                      >
+                        各端把所选时间范围内出现过的最高版本视为最新版本：{latestText}。{governanceText}
+                        {gov.unknownClients > 0
+                          ? "另有 " + fmtNum(gov.unknownClients) + " 个客户端版本无法判断新旧（没有上报版本号或版本号无法识别）。"
+                          : ""}
+                      </Note>
+                    </div>
+                  ) : null}
+                  <VersionShare rows={versionRows} />
+                </div>
+              ) : null}
+            </div>
+          </Card>
+          <TableCard
+            title={<Heading>成员活跃</Heading>}
+            toolbar={
+              <SearchBox
+                value={query}
+                onChange={onQuery}
+                placeholder="搜索成员 / 账号标识 / 工作区 / 版本 / 系统"
+                total={allUsers.length}
+                shown={members.length}
+              >
                 <Seg<ClientMemberView>
                   value={memberView}
                   options={[
@@ -859,7 +842,7 @@ export function ClientsPage({ days, reload, noCache, query, onQuery }: PageProps
                   onChange={setMemberView}
                 />
                 <span className="text-caption text-muted-foreground">按活跃天数排序</span>
-              </div>
+              </SearchBox>
             }
           >
             <PagedTable
@@ -885,10 +868,9 @@ export function ClientsPage({ days, reload, noCache, query, onQuery }: PageProps
                 "活跃天数",
                 "Web 活跃天数",
                 "桌面端活跃天数",
-                "安装数",
                 "最近活跃",
-                "运行时探活成功",
-                "运行时探活失败",
+                "运行时连接检测成功",
+                "运行时连接检测失败",
               ]}
               csv={(u) => [
                 u.name,
@@ -903,13 +885,37 @@ export function ClientsPage({ days, reload, noCache, query, onQuery }: PageProps
                 u.active_days,
                 u.web_days,
                 u.desktop_days,
-                u.installs,
                 u.last_active_at || "",
                 Math.max(0, (u.probe_attempts || 0) - (u.probe_errors || 0)),
                 u.probe_errors || 0,
               ]}
             />
-          </Card>
+          </TableCard>
+          {versionRows.length ? (
+            <TableCard
+              title={<Heading>版本明细</Heading>}
+              extra={<span className="text-caption text-muted-foreground">{fmtNum(versionRows.length)} 个版本</span>}
+            >
+              <PagedTable
+                rows={versionRows}
+                rowKey={(v) => v.client_type + "|" + v.version}
+                cols={versionCols}
+                onRow={(v) => setSelectedVersion(v)}
+                rowActions={(v) => [{ label: "复制版本号", value: v.version }]}
+                exportName="客户端版本"
+                csvHeaders={["客户端", "版本", "状态", "用户数", "占比", "活跃记录", "最近活跃"]}
+                csv={(v) => [
+                  clientTypeLabel(v.client_type),
+                  v.version,
+                  clientVersionStatusLabel(v),
+                  v.users,
+                  versionSharePercent(v, t) + "%",
+                  v.rows,
+                  v.last_active_at || "",
+                ]}
+              />
+            </TableCard>
+          ) : null}
         </>
       )}
       {selectedVersion ? (

@@ -146,7 +146,7 @@ export function Heatmap({ cells }: { cells: HeatCell[] }) {
       <div className="flex items-center gap-1 text-micro text-muted-foreground">
         <span>少</span>
         {[0, 1, 2, 3, 4].map((level) => (
-          <span key={level} className="size-2.5 rounded-xs" style={{ background: heatColor(level) }} />
+          <span key={level} className="size-2 rounded-sm" style={{ background: heatColor(level) }} />
         ))}
         <span>多</span>
       </div>
@@ -163,8 +163,8 @@ export function Heatmap({ cells }: { cells: HeatCell[] }) {
 function Insight({ label, value, sub }: { label: string; value: string; sub?: string | null }) {
   return (
     <div className="min-w-0">
-      <dt className="truncate text-micro tracking-wide text-muted-foreground uppercase">{label}</dt>
-      <dd className="mt-0.5 truncate text-body font-medium tabular-nums">
+      <dt className="truncate text-caption text-muted-foreground">{label}</dt>
+      <dd className="mt-0.5 truncate text-title-sm font-semibold tabular-nums">
         {value}
         {sub ? <span className="ml-1.5 text-caption font-normal text-muted-foreground">{sub}</span> : null}
       </dd>

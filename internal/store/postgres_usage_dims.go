@@ -178,7 +178,7 @@ SELECT COALESCE(a.id::text, '__deleted_agents__'),
 FROM task_usage tu
 JOIN agent_task_queue atq ON atq.id = tu.task_id
 -- LEFT JOIN：智能体被硬删除后 agent 行不存在，INNER JOIN 会把这部分用量
--- 整块丢掉。与上游一致折成一行「已删除的智能体」，保证各维度合计对得上。
+-- 整块丢掉。与上游一致折成一行「已删除的智能体」，保证各分类合计对得上。
 -- 归档（archived_at 非空）的智能体仍保留自己的名字，只有硬删除才进桶。
 LEFT JOIN agent a ON a.id = atq.agent_id
 LEFT JOIN workspace w ON w.id = a.workspace_id

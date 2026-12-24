@@ -1,5 +1,5 @@
 import { Fragment, useState, type CSSProperties, type ReactNode } from "react";
-import { Activity, BarChart3, ChevronDown, ChevronRight, CircleDollarSign, ClipboardList, Clock, Cloud, Coins, Gauge, HardDrive, Server, Trophy, Wifi } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronRight, Cloud, Gauge, HardDrive } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { fmtAxisDate, fmtDur, fmtHitRate, fmtNum, fmtPct, fmtUsd, foldWeekly, unpricedLabel, weekdays } from "../lib/format";
 import type { NamedUsage, Page, SquadMemberUsage, StatsTab, UsageReport, UsageTotals } from "../lib/types";
@@ -14,13 +14,16 @@ import { Heading } from "./field";
 import { Note } from "./note";
 import { Delta, EmptyState, Kpi, KpiStrip, Seg, rangeOf } from "./ui";
 import { Card } from "./ui";
+import { SearchSelect, type SearchSelectOption } from "./search-select";
+import { TableCard, ToolbarRow } from "./section";
 import { SquadMemberBreakdown } from "./squad-members";
+import { SummaryBar, SummaryHero, SummaryLegend, SummaryTile, SummaryTiles, type SummaryTone } from "./summary";
 
 type Metric = "tokens" | "cost" | "run" | "tasks";
 type Dim = "member" | "agent" | "workspace" | "model" | "provider" | "project" | "squad" | "runtime";
 
 // 供应商维度只有用量侧：一个任务可能跨多个供应商，补运行数与耗时会重复计数，
-// 所以这两列留空，切到该维度时排序指标也回到 Token。
+// 所以这两列留空，切到该维度时排序落回 Token 降序。
 const COST_ONLY_DIMS: Dim[] = ["provider"];
 
 const METRIC_LABEL: Record<Metric, string> = { tokens: "Token", cost: "费用", run: "耗时", tasks: "运行数" };
@@ -82,14 +85,9 @@ export function AttentionNote({ u, onNavigate }: { u: UsageReport; onNavigate?: 
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">需要关注</span>
         {alerts.map((a) => (
-          <button
-            key={a.key}
-            type="button"
-            className="rounded-full border border-warning/40 bg-card px-2 py-0.5 text-label hover:bg-warning/10"
-            onClick={() => onNavigate?.(a.page, a.q, a.tab)}
-          >
+          <Button key={a.key} variant="outline" size="md" onClick={() => onNavigate?.(a.page, a.q, a.tab)}>
             {a.label}
-          </button>
+          </Button>
         ))}
       </div>
     </Note>
@@ -109,10 +107,10 @@ export function StatsKpis({ u, squadId = "", squadName = "" }: { u: UsageReport;
   // 副文案最多两段：三段（「供应商报价 X · 按价目估算 Y · 缓存节省 Z」）在
   // 5 列布局里会折成两行，把整条 KPI 带撑高。金额本身已说明是估算，不加前缀。
   const costHint = [
-    vendor > 0 ? `报价 ${fmtUsd(vendor)}` : "",
+    vendor > 0 ? `报价 ${fmtUsd(vendor)}` : "估算",
     // 估算不足 1 分钱时不展示：会显示成 $0.0000，还把小字挤成两行。
-    estimated >= 0.01 ? `估算 ${fmtUsd(estimated)}` : "",
-    t?.cache_savings_usd ? `省 ${fmtUsd(t.cache_savings_usd)}` : "",
+    vendor > 0 && estimated >= 0.01 ? `估算 ${fmtUsd(estimated)}` : "",
+    t?.cache_savings_usd ? `缓存节省 ${fmtUsd(t.cache_savings_usd)}` : "",
   ]
     .filter(Boolean)
     .slice(0, 2)
@@ -133,7 +131,8 @@ export function StatsKpis({ u, squadId = "", squadName = "" }: { u: UsageReport;
         .reduce((sum, r) => sum + (r.cost_usd || 0), 0);
       if (squadCost > 0) {
         const pct = Math.min(100, Math.round((squadCost / totalCost) * 100));
-        squadHint = "其中 Squad 触发 " + fmtUsd(squadCost) + "（" + pct + "%）";
+        // 去掉「其中」：12px 副文案在 5 列 KPI 带里只有约 147px 宽，原句会被省略号截断。
+        squadHint = "小队触发 " + fmtUsd(squadCost) + "（" + pct + "%）";
       }
     }
   }
@@ -142,9 +141,8 @@ export function StatsKpis({ u, squadId = "", squadName = "" }: { u: UsageReport;
   return (
     <KpiStrip cols={5}>
       <Kpi
-        label={`费用 · ${days}天`}
+        label={`费用 · 近 ${days} 天`}
         value={fmtUsd(t?.cost_usd)}
-        icon={<CircleDollarSign className="size-3.5" />}
         delta={<Delta now={t?.cost_usd || 0} prev={prev?.cost_usd} />}
         spark={daily.map((d) => d.cost_usd)}
         hint={
@@ -159,26 +157,23 @@ export function StatsKpis({ u, squadId = "", squadName = "" }: { u: UsageReport;
         }
       />
       <Kpi
-        label={`Token · ${days}天`}
+        label={`Token · 近 ${days} 天`}
         value={fmtNum(t?.total_tokens)}
-        icon={<Coins className="size-3.5" />}
         delta={<Delta now={t?.total_tokens || 0} prev={prev?.total_tokens} />}
         spark={daily.map((d) => d.total_tokens)}
         hint={`输入 ${fmtNum(t?.input_tokens)} · 输出 ${fmtNum(t?.output_tokens)}`}
       />
       <Kpi
-        label={`耗时 · ${days}天`}
+        label={`耗时 · 近 ${days} 天`}
         value={fmtDur(t?.run_seconds)}
-        icon={<Clock className="size-3.5" />}
         // 耗时越高越差：上升标红、下降标绿。
         delta={<Delta now={t?.run_seconds || 0} prev={prev?.run_seconds} inverse />}
         spark={daily.map((d) => d.run_seconds)}
         hint={`共 ${fmtNum(t?.tasks)} 次运行`}
       />
       <Kpi
-        label={`运行数 · ${days}天`}
+        label={`运行数 · 近 ${days} 天`}
         value={fmtNum(t?.tasks)}
-        icon={<Activity className="size-3.5" />}
         delta={<Delta now={t?.tasks || 0} prev={prev?.tasks} />}
         spark={daily.map((d) => d.tasks)}
         hint={runBreakdown(t)}
@@ -186,10 +181,9 @@ export function StatsKpis({ u, squadId = "", squadName = "" }: { u: UsageReport;
       <Kpi
         label="任务总数"
         value={fmtNum(u.issues?.total)}
-        icon={<ClipboardList className="size-3.5" />}
         // 每天新建的任务数：存量没有时间维度，不能拿 daily.tasks（那是智能体运行次数）冒充。
         spark={(u.issues?.daily || []).map((d) => d.created)}
-        hint={`${days} 天内新建 ${fmtNum(u.issues?.created)} · 完成 ${fmtNum(u.issues?.done)}`}
+        hint={`近 ${days} 天新建 ${fmtNum(u.issues?.created)} · 完成 ${fmtNum(u.issues?.done)}`}
       />
     </KpiStrip>
   );
@@ -213,16 +207,16 @@ function seriesOf(metric: Metric): Series[] {
     return [
       { key: "input_tokens", label: "输入", color: "var(--chart-1)" },
       { key: "output_tokens", label: "输出", color: "var(--chart-2)" },
-      { key: "cache_read_tokens", label: "缓存读", color: "var(--chart-4)" },
-      { key: "cache_write_tokens", label: "缓存写", color: "var(--chart-3)" },
+      { key: "cache_read_tokens", label: "缓存读取", color: "var(--chart-4)" },
+      { key: "cache_write_tokens", label: "缓存写入", color: "var(--chart-3)" },
     ];
   }
   if (metric === "cost") {
     return [
       { key: "cost_input_usd", label: "输入", color: "var(--chart-1)" },
       { key: "cost_output_usd", label: "输出", color: "var(--chart-2)" },
-      { key: "cost_cache_read_usd", label: "缓存读", color: "var(--chart-4)" },
-      { key: "cost_cache_write_usd", label: "缓存写", color: "var(--chart-3)" },
+      { key: "cost_cache_read_usd", label: "缓存读取", color: "var(--chart-4)" },
+      { key: "cost_cache_write_usd", label: "缓存写入", color: "var(--chart-3)" },
     ];
   }
   if (metric === "run") return [{ key: "run_seconds", label: "耗时", color: "var(--chart-1)" }];
@@ -255,7 +249,7 @@ function DailyChart({ daily, days }: { daily: UsageReport["daily"]; days: number
   const averageLabel = grain === "weekly" ? "周均" : "日均";
   return (
     <Card
-      title={<Heading icon={BarChart3}>{title}</Heading>}
+      title={<Heading>{title}</Heading>}
       extra={
         <div className="flex flex-wrap gap-2">
           <Seg value={metric} onChange={setMetric} options={[["tokens", "Token"], ["cost", "费用"], ["run", "耗时"], ["tasks", "运行数"]]} />
@@ -349,11 +343,12 @@ const DIM_OPTIONS: Array<[Dim, string]> = [
   ["agent", "智能体"],
   ["workspace", "工作区"],
   ["model", "模型"],
-  ["provider", "供应商"],
+  ["provider", "模型供应商"],
   ["project", "模块"],
   ["squad", "小队"],
   ["runtime", "运行时"],
 ];
+const DIM_SELECT_OPTIONS: SearchSelectOption[] = DIM_OPTIONS.map(([value, label]) => ({ value, label }));
 
 // 每个维度对应的后端分组结果；后端已按同一套口径聚合，前端只做排序与展示。
 const DIM_ROWS: Record<Dim, (u: UsageReport) => NamedUsage[] | undefined> = {
@@ -370,6 +365,7 @@ const DIM_ROWS: Record<Dim, (u: UsageReport) => NamedUsage[] | undefined> = {
 function Rank({ u, onNavigate }: { u: UsageReport; onNavigate?: (page: Page, q?: string) => void }) {
   const [dim, setDim] = useState<Dim>("member");
   const [metric, setMetric] = useState<Metric>("tokens");
+  const [dir, setDir] = useState<"asc" | "desc">("desc");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [openSquad, setOpenSquad] = useState("");
@@ -383,7 +379,7 @@ function Rank({ u, onNavigate }: { u: UsageReport; onNavigate?: (page: Page, q?:
     }
   }
   const costOnly = COST_ONLY_DIMS.includes(dim);
-  const sorted = [...(items || [])].sort((a, b) => metricOf(b, metric) - metricOf(a, metric));
+  const sorted = [...(items || [])].sort((a, b) => (metricOf(a, metric) - metricOf(b, metric)) * (dir === "asc" ? 1 : -1));
   // 最大值按全量算：展开前后条的占比一致，不会一展开就重新缩放。
   const max = Math.max(...sorted.map((x) => metricOf(x, metric)), 0);
   const pages = Math.max(1, Math.ceil(sorted.length / pageSize));
@@ -392,24 +388,42 @@ function Rank({ u, onNavigate }: { u: UsageReport; onNavigate?: (page: Page, q?:
   // 切维度 / 切指标都回到第一页，避免停在空的末页
   const changeDim = (v: Dim) => {
     setDim(v);
-    // 供应商维度没有运行数与耗时，排序指标落回 Token，避免按全 0 排序
-    if (COST_ONLY_DIMS.includes(v) && (metric === "run" || metric === "tasks")) setMetric("tokens");
+    // 供应商维度没有运行数与耗时，排序落回 Token 降序，避免按全 0 排序
+    if (COST_ONLY_DIMS.includes(v) && (metric === "run" || metric === "tasks")) {
+      setMetric("tokens");
+      setDir("desc");
+    }
     setPage(1);
     setOpenSquad("");
   };
-  const changeMetric = (v: Metric) => {
-    setMetric(v);
+  // 点表头切换排序：同列再点一次反转方向，换列默认降序；供应商维度不支持耗时 / 运行数。
+  const changeMetric = (k: Metric) => {
+    if (COST_ONLY_DIMS.includes(dim) && (k === "run" || k === "tasks")) return;
+    if (k === metric) setDir(dir === "asc" ? "desc" : "asc");
+    else {
+      setMetric(k);
+      setDir("desc");
+    }
     setPage(1);
   };
-  const colClass = (k: Metric) => `text-right ${k === metric ? "font-medium text-foreground" : "text-muted-foreground"}`;
+  const headerBtnClass = (k: Metric) => {
+    const disabled = costOnly && (k === "run" || k === "tasks");
+    return `flex w-full items-center justify-end gap-1 whitespace-nowrap ${k === metric ? "font-medium text-foreground" : "text-muted-foreground"} ${disabled ? "cursor-default opacity-40" : "hover:text-foreground"}`;
+  };
   return (
-    <Card
-      title={<Heading icon={Trophy}>排行榜</Heading>}
-      extra={
-        <div className="flex flex-wrap gap-2">
-          <Seg value={dim} onChange={changeDim} options={DIM_OPTIONS} />
-          <Seg value={metric} onChange={changeMetric} options={[["tokens", "Token"], ["cost", "费用"], ["run", "耗时"], ["tasks", "运行数"]]} />
-        </div>
+    <TableCard
+      title={<Heading>排行榜</Heading>}
+      toolbar={
+        <ToolbarRow>
+          {/* 分类固定 8 项，用普通下拉（不显示搜索框）。 */}
+          <SearchSelect
+            ariaLabel="排行榜分类"
+            value={dim}
+            valueLabel={DIM_LABEL[dim]}
+            options={DIM_SELECT_OPTIONS}
+            onChange={(value) => changeDim(value as Dim)}
+          />
+        </ToolbarRow>
       }
     >
       {!sorted.length ? (
@@ -422,11 +436,36 @@ function Rank({ u, onNavigate }: { u: UsageReport; onNavigate?: (page: Page, q?:
           >
             <span>{DIM_LABEL[dim]}</span>
             <span />
-            {(["tokens", "cost", "run", "tasks"] as Metric[]).map((k) => (
-              <span key={k} className={colClass(k)}>
-                {METRIC_LABEL[k]}
-              </span>
-            ))}
+            {(["tokens", "cost", "run", "tasks"] as Metric[]).map((k) => {
+              const disabled = costOnly && (k === "run" || k === "tasks");
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  disabled={disabled}
+                  title={
+                    disabled
+                      ? "模型供应商分类不统计耗时与运行数"
+                      : k === metric
+                        ? `当前按${METRIC_LABEL[k]}${dir === "asc" ? "升序" : "降序"}，点击切换`
+                        : `按${METRIC_LABEL[k]}降序`
+                  }
+                  onClick={() => changeMetric(k)}
+                  className={headerBtnClass(k)}
+                >
+                  {METRIC_LABEL[k]}
+                  {k === metric ? (
+                    dir === "asc" ? (
+                      <ArrowUp className="size-3.5 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <ArrowDown className="size-3.5 shrink-0" aria-hidden="true" />
+                    )
+                  ) : (
+                    <ArrowUpDown className="size-3.5 shrink-0 opacity-35" aria-hidden="true" />
+                  )}
+                </button>
+              );
+            })}
           </div>
           <ul className="divide-y divide-table-row-border">
             {visible.map((x) => {
@@ -467,14 +506,14 @@ function Rank({ u, onNavigate }: { u: UsageReport; onNavigate?: (page: Page, q?:
             onExport={() =>
               downloadCSV(
                 `排行榜-${DIM_LABEL[dim]}`,
-                ["名称", "工作区", "未上报用量运行数", "Token", "费用", "耗时", "运行数"],
+                ["名称", "工作区", "未上报用量的运行数", "Token", "费用", "耗时", "运行数"],
                 sorted.map((x) => [x.name, x.workspace || "", x.tasks_without_usage || 0, x.total_tokens, x.cost_usd, x.run_seconds, x.tasks]),
               )
             }
           />
         </div>
       )}
-    </Card>
+    </TableCard>
   );
 }
 
@@ -510,13 +549,13 @@ export function RankRow({
             aria-label={expanded ? "收起成员消耗构成" : "展开成员消耗构成"}
             aria-expanded={expanded}
             onClick={onToggle}
-            className="mt-0.5 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="mt-0.5 rounded-md p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             {expanded ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
           </button>
         ) : null}
-        <button type="button" className="min-w-0 flex-1 text-left" title={`在用量页查看「${row.name}」`} onClick={onOpen}>
-          <span className="block truncate text-body font-medium">{row.name}</span>
+        <button type="button" className="group min-w-0 flex-1 text-left" title={`在用量页查看「${row.name}」`} onClick={onOpen}>
+          <span className="block truncate text-body font-medium underline-offset-2 group-hover:text-primary group-hover:underline">{row.name}</span>
         {row.workspace || row.tasks_without_usage ? (
           <span className="block truncate text-caption text-muted-foreground">
             {[row.workspace, row.tasks_without_usage ? `${fmtNum(row.tasks_without_usage)} 次运行未上报用量` : ""]
@@ -544,8 +583,8 @@ export function RankRow({
   );
 }
 
-// 总览只留一行运行时概览：分布与趋势在「运行时」页，同一份数据不铺两遍。
-// 云服务 = runtime_mode 为 cloud_service 的托管运行时。
+// 总览的运行时摘要：与任务进度卡共用摘要母版（总数 / 在线率 + 进度条 + 三格内嵌指标：本地 / 云服务 / 缓存命中）；
+// 分布与趋势在「运行时」页，同一份数据不铺两遍。
 /**
  * 运行时舰队的四项基础指标。总览和运行时页共用同一份渲染，
  * 否则同一个数字在两处会长得不一样（色标、hint 口径都会漂）。
@@ -557,9 +596,7 @@ export function RuntimeFleetKpis({
   offline,
   local,
   cloudService,
-  cloud,
   tail,
-  flush = false,
 }: {
   total: number;
   registrations?: number;
@@ -567,36 +604,37 @@ export function RuntimeFleetKpis({
   offline: number;
   local: number;
   cloudService: number;
-  cloud: number;
-  /** 第五格：总览放缓存命中，运行时页放窗口内运行数。 */
+  /** 第五格：运行时页放时间范围内运行数。 */
   tail?: ReactNode;
-  /** 在卡片内用（总览）：去掉外框与圆角，避免「卡中卡」。页面层不要传——flush 的 -mx-6 会让条左右各出血 24px。 */
-  flush?: boolean;
 }) {
   return (
-    <KpiStrip cols={5} flush={flush}>
+    <KpiStrip cols={5}>
       <Kpi
         label="运行时"
         value={fmtNum(total)}
-        icon={<Server className="size-3.5" />}
-        hint={total ? `${fmtNum(online)} 在线 · ${fmtNum(offline)} 离线${registrations && registrations > total ? "（已去重）" : ""}` : "尚无运行时"}
+        hint={
+          total ? (
+            <span title={registrations && registrations > total ? "同一台机器在多个工作区的登记已合并计数" : undefined}>
+              离线 {fmtNum(offline)} 台{registrations && registrations > total ? " · 已合并" : ""}
+            </span>
+          ) : (
+            "尚无运行时"
+          )
+        }
       />
       {/* 色点只给「状态」（在线是 success），类别（本地 / 云服务）靠图标区分：
           对齐 Multica 官方——彩色预算留给状态，类别用图形识别。
           否则一排四个色点读不出含义，只是装饰。 */}
-      <Kpi label="在线" tone="ok" value={fmtNum(online)} icon={<Wifi className="size-3.5" />} hint={total ? `在线率 ${fmtPct(online / total)}` : ""} />
-      <Kpi label="本地" value={fmtNum(local)} icon={<HardDrive className="size-3.5" />} />
-      <Kpi
-        label="云服务"
-        value={fmtNum(cloudService)}
-        icon={<Cloud className="size-3.5" />}
-        hint={cloud ? `另有 ${fmtNum(cloud)} 台云端` : undefined}
-      />
+      <Kpi label="在线" tone="ok" value={fmtNum(online)} hint={total ? `在线率 ${fmtPct(online / total)}` : ""} />
+      <Kpi label="本地" value={fmtNum(local)} />
+      <Kpi label="云服务" value={fmtNum(cloudService)} hint={total ? `占 ${fmtPct(cloudService / total)}` : undefined} />
       {tail}
     </KpiStrip>
   );
 }
 
+// 运行时摘要卡：与总览左侧「任务进度」共用 components/summary.tsx 的同一套摘要母版
+// （双大号数字 → 占比条 → 图例 + 右侧口径 → 分隔线 → 3 格浅灰内嵌指标：本地 / 云服务 / 缓存命中），不再各写一套样式。
 export function RuntimeFleetCard({ u, onNavigate }: { u: UsageReport; onNavigate?: (page: Page) => void }) {
   const rt = u.runtime || {
     total: 0,
@@ -608,31 +646,77 @@ export function RuntimeFleetCard({ u, onNavigate }: { u: UsageReport; onNavigate
     cache_hit_rate: 0,
     by_provider: [],
   };
+  const total = rt.total || 0;
+  const online = rt.online || 0;
+  const offline = rt.offline || 0;
+  const merged = !!(rt.registrations && rt.registrations > total);
+  const days = u.active_window_days || 0;
+  // 在线率定调：全部在线 success、部分离线 warning-strong、全部离线 destructive；没有运行时保持中性。
+  const tone: SummaryTone = !total ? "muted" : offline === 0 ? "ok" : online === 0 ? "danger" : "warn";
   return (
     <Card
-      title={<Heading icon={Server}>运行时</Heading>}
+      title={<Heading>运行时</Heading>}
       extra={
         onNavigate ? (
-          <Button variant="outline" size="sm" onClick={() => onNavigate("runtimes")}>
+          <Button variant="primary" size="md" onClick={() => onNavigate("runtimes")}>
             查看运行时
           </Button>
         ) : null
       }
     >
-      <RuntimeFleetKpis
-        total={rt.total}
-        registrations={rt.registrations}
-        online={rt.online}
-        offline={rt.offline}
-        local={rt.local}
-        cloudService={rt.cloud_service}
-        cloud={rt.cloud}
-        flush
-        tail={
-          // 公式不放在界面上：标签「缓存命中」已经说明是什么，公式属于实现细节。
-          <Kpi label="缓存命中" value={fmtHitRate(rt.cache_hit_rate)} icon={<Gauge className="size-3.5" />} />
-        }
-      />
+      <div className="flex flex-col gap-2.5">
+        <div>
+          <SummaryHero
+            total={{ label: "运行时总数", value: fmtNum(total), unit: "台" }}
+            rate={{ label: "在线率", value: total ? fmtPct(online / total) : "—", tone }}
+          />
+          {total > 0 ? (
+            <>
+              <SummaryBar
+                label={`在线 ${fmtNum(online)} 台，离线 ${fmtNum(offline)} 台`}
+                segments={[
+                  { key: "online", value: online, total, className: "bg-success" },
+                  { key: "offline", value: offline, total, className: "bg-muted-foreground/30" },
+                ]}
+              />
+              <SummaryLegend
+                items={[
+                  { key: "online", label: "在线", value: fmtNum(online), swatch: "bg-success" },
+                  { key: "offline", label: "离线", value: fmtNum(offline), swatch: "bg-muted-foreground/30" },
+                ]}
+                meta={
+                  merged
+                    ? { text: "全部工作区 · 已合并登记", title: "同一台机器在多个工作区的登记已合并计数" }
+                    : { text: "全部工作区" }
+                }
+              />
+            </>
+          ) : (
+            <p className="mt-2 text-caption text-muted-foreground">尚无运行时登记</p>
+          )}
+        </div>
+        <SummaryTiles cols={3}>
+          <SummaryTile
+            icon={<HardDrive className="size-3.5" />}
+            label="本地"
+            value={fmtNum(rt.local)}
+            hint={total ? `占 ${fmtPct(rt.local / total)}` : undefined}
+          />
+          <SummaryTile
+            icon={<Cloud className="size-3.5" />}
+            label="云服务"
+            value={fmtNum(rt.cloud_service)}
+            hint={total ? `占 ${fmtPct(rt.cloud_service / total)}` : undefined}
+          />
+          <SummaryTile
+            icon={<Gauge className="size-3.5" />}
+            label="缓存命中"
+            value={fmtHitRate(rt.cache_hit_rate)}
+            hint={days ? `近 ${days} 天` : "所选时间范围"}
+            valueClass="text-brand"
+          />
+        </SummaryTiles>
+      </div>
     </Card>
   );
 }
@@ -702,7 +786,7 @@ export function RuntimeFleetPanels({ u }: { u: UsageReport }) {
       </div>
       <div className="grid gap-6 lg:grid-cols-2 lg:divide-x lg:divide-border">
         <div className="min-w-0 lg:pr-6">
-          <BarTitle extra={bucketTotal ? "共 " + fmtNum(bucketTotal) + " 次运行" : "窗口内运行"}>耗时分布</BarTitle>
+          <BarTitle extra={bucketTotal ? "共 " + fmtNum(bucketTotal) + " 次运行" : "时间范围内运行"}>耗时分布</BarTitle>
           {bucketRows.some((b) => b.count > 0) ? (
             <div className="h-44" role="img" aria-label="运行时耗时区间分布">
               <ResponsiveContainer width="100%" height="100%">
@@ -731,11 +815,11 @@ export function RuntimeFleetPanels({ u }: { u: UsageReport }) {
               </ResponsiveContainer>
             </div>
           ) : (
-            <p className="text-caption text-muted-foreground">窗口内没有已结束的运行</p>
+            <p className="text-caption text-muted-foreground">时间范围内没有已结束的运行</p>
           )}
         </div>
         <div className="min-w-0 lg:pl-6">
-          <BarTitle extra={weekTotal ? "共 " + fmtDur(weekTotal) : "窗口内运行时长"}>按星期</BarTitle>
+          <BarTitle extra={weekTotal ? "共 " + fmtDur(weekTotal) : "时间范围内运行时长"}>按星期</BarTitle>
           {weekTotal > 0 ? (
             <div className="h-44" role="img" aria-label="运行时长按星期分布">
               <ResponsiveContainer width="100%" height="100%">
@@ -763,7 +847,7 @@ export function RuntimeFleetPanels({ u }: { u: UsageReport }) {
               </ResponsiveContainer>
             </div>
           ) : (
-            <p className="text-caption text-muted-foreground">窗口内没有运行时长</p>
+            <p className="text-caption text-muted-foreground">时间范围内没有运行时长</p>
           )}
         </div>
       </div>

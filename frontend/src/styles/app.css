@@ -33,3 +33,42 @@ body {
     transform: translateX(400%);
   }
 }
+
+@layer base {
+  /* Tailwind v4 的 preflight 不把按钮设为手型光标：可点击控件统一手型，禁用态除外。 */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+.disclosure-arrow {
+  transition: transform 150ms ease;
+}
+details[open] .disclosure-arrow {
+  transform: rotate(90deg);
+}
+
+/* 表格横向滚动条：沿用 tokens 里的滚动条颜色，弱化厚度，避免默认 15px 经典滚动条抢视线。 */
+.table-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+.table-scroll::-webkit-scrollbar {
+  height: 8px;
+  width: 8px;
+}
+.table-scroll::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+.table-scroll::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 999px;
+}
+.table-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+}

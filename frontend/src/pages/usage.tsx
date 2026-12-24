@@ -1,16 +1,20 @@
 // 用量：一次研究一个维度。
-// 顶部是核心指标与趋势，下面用「维度 + 指标」两个选择器驱动同一张表，
-// 不再把同一批数据同时铺成 8 张分组表（那样信息在增加，结论没有增加）。
-import { ChevronDown, ChevronRight, FileSpreadsheet, Layers } from "lucide-react";
+// 顶部是核心指标与趋势，下面用一个分类方式选择器驱动同一张表，默认按 Token 降序，
+// 点表头可切换指标与升降序；不再把同一批数据铺成 8 张分组表。
+import { useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { getJSON } from "../lib/api";
 import { fmtDur, fmtNum, fmtTime, fmtUsd, sum } from "../lib/format";
 import type { DailyModelUsage, NamedUsage, SquadMemberUsage, TaskUsage, UsageReport } from "../lib/types";
 import { useLoad } from "../lib/useLoad";
 import { useUrlParam } from "../lib/url-state";
 import { StatusPill, Sub } from "../components/blocks";
+import { Button } from "../components/button";
 import { Heading } from "../components/field";
 import { AttentionNote, StatsKpis, StatsTrend } from "../components/stats";
 import { SquadMemberBreakdown } from "../components/squad-members";
+import { SearchSelect, type SearchSelectOption } from "../components/search-select";
+import { TableCard } from "../components/section";
 import { PagedTable, type Col } from "../components/table";
 import { Card, LoadingBar, SearchBox, Skeleton, ErrorState } from "../components/ui";
 import type { PageProps, ReportFilterProps, SearchProps } from "./page-props";
@@ -26,6 +30,15 @@ const RUN_STATUS: Record<string, string> = {
 
 type UsageDim = "user" | "agent" | "workspace" | "provider" | "model" | "project" | "squad" | "runtime";
 type UsageMetric = "tokens" | "cost" | "run" | "tasks";
+
+const DEFAULT_SORT = { key: "total_tokens", dir: "desc" as const };
+// 表头排序列 → 小队成员构成默认高亮的指标（与表头当前排序保持一致）。
+const SORT_TO_METRIC: Record<string, UsageMetric> = {
+  total_tokens: "tokens",
+  cost_usd: "cost",
+  run_seconds: "run",
+  tasks: "tasks",
+};
 
 // 顺序与侧栏、排行榜一致：人 → 智能体 → 工作区 → 模型 → 供应商 → 模块 → 小队 → 运行时。
 const DIM_OPTIONS: Array<[UsageDim, string]> = [
@@ -50,22 +63,8 @@ const DIM_SOURCE: Record<UsageDim, (u: UsageReport) => NamedUsage[]> = {
   runtime: (u) => u.by_runtime || [],
 };
 
-const METRIC_OPTIONS: Array<[UsageMetric, string]> = [
-  ["tokens", "Token"],
-  ["cost", "费用"],
-  ["run", "耗时"],
-  ["tasks", "运行数"],
-];
-
 const USAGE_DIM_VALUES: readonly UsageDim[] = DIM_OPTIONS.map(([key]) => key);
-const USAGE_METRIC_VALUES: readonly UsageMetric[] = METRIC_OPTIONS.map(([key]) => key);
-
-function metricOf(x: NamedUsage, metric: UsageMetric) {
-  if (metric === "cost") return x.cost_usd || 0;
-  if (metric === "run") return x.run_seconds || 0;
-  if (metric === "tasks") return x.tasks || 0;
-  return x.total_tokens || 0;
-}
+const DIM_SELECT_OPTIONS: SearchSelectOption[] = DIM_OPTIONS.map(([value, label]) => ({ value, label }));
 
 // 供应商维度只有用量侧数据：一次运行可能跨多个供应商，补运行数与耗时会重复计数。
 const COST_ONLY_DIMS: UsageDim[] = ["provider"];
@@ -73,7 +72,7 @@ const COST_ONLY_DIMS: UsageDim[] = ["provider"];
 function memberCountText(memberCounts: Map<string, number> | undefined, id?: string) {
   if (!memberCounts || !id || id === "(none)") return "";
   const count = memberCounts.get(id) || 0;
-  return count ? count + " 名成员 · 点击展开" : "暂无成员明细";
+  return count ? count + " 名成员" : "暂无成员明细";
 }
 
 function namedCols(costOnly: boolean, states?: Record<string, string>, memberCounts?: Map<string, number>): Col<NamedUsage>[] {
@@ -87,7 +86,11 @@ function namedCols(costOnly: boolean, states?: Record<string, string>, memberCou
         <div>
           <span className="flex items-center gap-1.5">
             {x.name}
-            {states?.[x.name] === "unpriced" ? <StatusPill tone="warn">未计价</StatusPill> : null}
+            {states?.[x.name] === "unpriced" ? (
+              <span title="没有维护价格：Token 仍统计，费用未计入">
+                <StatusPill tone="warn">未维护价格</StatusPill>
+              </span>
+            ) : null}
             {states?.[x.name] === "free" ? <StatusPill tone="ok">免费</StatusPill> : null}
           </span>
           {x.workspace ? <Sub>{x.workspace}</Sub> : null}
@@ -153,10 +156,10 @@ function DailyModelTable({ rows }: { rows: DailyModelUsage[] }) {
   const cols: Col<DailyModelUsage>[] = [
     { key: "date", label: "日期", sort: (x) => x.date, cell: (x) => x.date },
     { key: "model", label: "模型",  cell: (x) => x.model },
-    { key: "input_tokens", label: "输入", sort: (x) => x.input_tokens, cell: (x) => fmtNum(x.input_tokens), align: "right" },
-    { key: "output_tokens", label: "输出", sort: (x) => x.output_tokens, cell: (x) => fmtNum(x.output_tokens), align: "right" },
-    { key: "cache_read_tokens", label: "缓存读", sort: (x) => x.cache_read_tokens, cell: (x) => fmtNum(x.cache_read_tokens), align: "right" },
-    { key: "cache_write_tokens", label: "缓存写", sort: (x) => x.cache_write_tokens, cell: (x) => fmtNum(x.cache_write_tokens), align: "right" },
+    { key: "input_tokens", label: "输入 Token", sort: (x) => x.input_tokens, cell: (x) => fmtNum(x.input_tokens), align: "right" },
+    { key: "output_tokens", label: "输出 Token", sort: (x) => x.output_tokens, cell: (x) => fmtNum(x.output_tokens), align: "right" },
+    { key: "cache_read_tokens", label: "缓存读取 Token", sort: (x) => x.cache_read_tokens, cell: (x) => fmtNum(x.cache_read_tokens), align: "right" },
+    { key: "cache_write_tokens", label: "缓存写入 Token", sort: (x) => x.cache_write_tokens, cell: (x) => fmtNum(x.cache_write_tokens), align: "right" },
     { key: "total_tokens", label: "Token", sort: (x) => x.total_tokens, cell: (x) => fmtNum(x.total_tokens), align: "right" },
     { key: "cost_usd", label: "费用", sort: (x) => x.cost_usd, cell: (x) => fmtUsd(x.cost_usd), align: "right" },
   ];
@@ -173,9 +176,9 @@ function DailyModelTable({ rows }: { rows: DailyModelUsage[] }) {
 export function UsagePage({ days, reload, noCache, query, onQuery, onNavigate, projectId = "", squadId = "", squadName = "" }: PageProps & SearchProps & ReportFilterProps) {
   const { data, error, loading, retry } = useLoad("usage:" + days + ":" + projectId + ":" + squadId + ":" + reload + ":" + noCache, (signal) => getJSON<UsageReport>("/api/usage", { days, refresh: noCache, project_id: projectId, squad_id: squadId, signal }));
   const q = query;
-  // 维度、指标与每日明细展开态写进 URL：刷新/分享/返回后保持当前研究视角。
+  // 维度与每日明细展开态写进 URL：刷新/分享/返回后保持当前研究视角；排序由表头实时控制。
   const [dim, setDim] = useUrlParam<UsageDim>("dim", "user", USAGE_DIM_VALUES);
-  const [metric, setMetric] = useUrlParam<UsageMetric>("metric", "tokens", USAGE_METRIC_VALUES);
+  const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" }>(DEFAULT_SORT);
   const [detailParam, setDetailParam] = useUrlParam<"0" | "1">("detail", "0");
   const detail = detailParam === "1";
 
@@ -184,7 +187,8 @@ export function UsagePage({ days, reload, noCache, query, onQuery, onNavigate, p
 
   const s = q.trim().toLowerCase();
   const costOnly = COST_ONLY_DIMS.includes(dim);
-  const effectiveMetric: UsageMetric = costOnly && (metric === "run" || metric === "tasks") ? "tokens" : metric;
+  // 表头当前排序列决定展开小队时成员构成的默认指标；初始与默认排序都是 Token 降序。
+  const sortMetric: UsageMetric = SORT_TO_METRIC[sort.key] || "tokens";
   const squadMembers = data.squad_members || [];
   const membersBySquad = new Map<string, SquadMemberUsage[]>();
   for (const member of squadMembers) {
@@ -193,20 +197,19 @@ export function UsagePage({ days, reload, noCache, query, onQuery, onNavigate, p
     membersBySquad.set(member.squad_id, list);
   }
   const squadMemberCounts = new Map(Array.from(membersBySquad.entries(), ([id, list]) => [id, list.length] as const));
-  // 搜索只作用于当前维度；默认按所选指标降序，点表头仍可改排序。
-  const rows = DIM_SOURCE[dim](data)
-    .filter((x) => !s || (x.name || "").toLowerCase().includes(s) || (x.id || "").toLowerCase().includes(s))
-    .sort((a, b) => metricOf(b, effectiveMetric) - metricOf(a, effectiveMetric));
-
-  const tasks = (data.by_task || []).filter(
-    (x) => !s || [x.agent_name, x.workspace, x.project, x.model, x.provider, x.task_id, x.status, RUN_STATUS[x.status]].join(" ").toLowerCase().includes(s),
+  // 搜索只作用于主表（当前维度），不再同时过滤次级「按运行」表；
+  // 默认按 Token 降序，点表头可切换指标与升降序（排序状态由 PagedTable 管理）。
+  const allRows = DIM_SOURCE[dim](data);
+  const rows = allRows.filter(
+    (x) => !s || (x.name || "").toLowerCase().includes(s) || (x.id || "").toLowerCase().includes(s),
   );
+  const tasks = data.by_task || [];
   const taskCols: Col<TaskUsage>[] = [
-    { key: "started_at", label: "时间", width: "8.5rem", sort: (x) => x.started_at || "", cell: (x) => fmtTime(x.started_at) },
+    { key: "started_at", label: "时间", width: "9.5rem", sort: (x) => x.started_at || "", cell: (x) => fmtTime(x.started_at) },
     {
       key: "agent_name",
       label: "智能体",
-      width: "8rem",
+      width: "7rem",
       
       cell: (x) => (
         <div>
@@ -219,23 +222,23 @@ export function UsagePage({ days, reload, noCache, query, onQuery, onNavigate, p
         </div>
       ),
     },
-    { key: "workspace", label: "工作区", width: "6.5rem",  cell: (x) => x.workspace || "—" },
+    { key: "workspace", label: "工作区", width: "8.5rem",  cell: (x) => x.workspace || "—" },
     { key: "project", label: "模块", width: "7rem",  cell: (x) => x.project || "—" },
-    { key: "provider", label: "模型供应商", width: "6rem",  cell: (x) => x.provider || "—" },
+    { key: "provider", label: "模型供应商", width: "6.5rem",  cell: (x) => x.provider || "—" },
     {
       key: "model",
       label: "模型",
-      width: "7.5rem",
+      width: "7rem",
       cell: (x) => x.model || "—",
-      hint: "跨模型运行时显示费用最高的模型。",
+      hint: "同一运行时使用多个模型时，这里显示费用最高的模型。",
     },
     { key: "total_tokens", label: "Token", width: "5rem", sort: (x) => x.total_tokens, cell: (x) => fmtNum(x.total_tokens), align: "right" },
     { key: "cost_usd", label: "费用", width: "4.5rem", sort: (x) => x.cost_usd, cell: (x) => fmtUsd(x.cost_usd), align: "right" },
-    { key: "run_seconds", label: "耗时", width: "4rem", sort: (x) => x.run_seconds, cell: (x) => fmtDur(x.run_seconds), align: "right" },
+    { key: "run_seconds", label: "耗时", width: "5rem", sort: (x) => x.run_seconds, cell: (x) => fmtDur(x.run_seconds), align: "right" },
     {
       key: "status",
       label: "状态",
-      width: "4rem",
+      width: "4.6rem",
       
       cell: (x) => (
         <StatusPill tone={x.failed ? "danger" : x.status === "completed" ? "ok" : "muted"}>
@@ -245,7 +248,7 @@ export function UsagePage({ days, reload, noCache, query, onQuery, onNavigate, p
     },
   ];
   const dailyModels = data.daily_models || [];
-  const dimLabel = DIM_OPTIONS.find(([key]) => key === dim)?.[1] || "维度";
+  const dimLabel = DIM_OPTIONS.find(([key]) => key === dim)?.[1] || "分类";
 
   return (
     <div className="space-y-4">
@@ -253,51 +256,44 @@ export function UsagePage({ days, reload, noCache, query, onQuery, onNavigate, p
       <AttentionNote u={data} onNavigate={onNavigate} />
       <StatsKpis u={data} squadId={squadId} squadName={squadName} />
       <StatsTrend u={data} />
-      <Card
-        title={<Heading icon={Layers}>按维度明细</Heading>}
-        extra={
-          <div className="flex flex-wrap items-center gap-2">
-            <select
+      <TableCard
+        title={<Heading>分类明细</Heading>}
+        toolbar={
+          <SearchBox
+            value={q}
+            onChange={onQuery}
+            placeholder={`搜索${dimLabel.replace("按", "")}名称`}
+            total={allRows.length}
+            shown={rows.length}
+          >
+            {/* 分类方式固定 8 项，选项不多，用普通下拉（不显示搜索框）。 */}
+            <SearchSelect
+              ariaLabel="选择分类方式"
               value={dim}
-              onChange={(e) => setDim(e.target.value as UsageDim)}
-              className="h-7 rounded-md border border-surface-border bg-card px-2 text-caption"
-              aria-label="选择统计维度"
-            >
-              {DIM_OPTIONS.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-            <select
-              value={effectiveMetric}
-              onChange={(e) => setMetric(e.target.value as UsageMetric)}
-              className="h-7 rounded-md border border-surface-border bg-card px-2 text-caption"
-              aria-label="选择排序指标"
-            >
-              {METRIC_OPTIONS.filter(([value]) => !costOnly || value === "tokens" || value === "cost").map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </div>
+              valueLabel={dimLabel}
+              options={DIM_SELECT_OPTIONS}
+              onChange={(value) => {
+                setDim(value as UsageDim);
+                setSort(DEFAULT_SORT);
+              }}
+            />
+          </SearchBox>
         }
       >
-        <div className="mb-3">
-          <SearchBox value={q} onChange={onQuery} placeholder={`在${dimLabel.replace("按", "")}里搜索名称`} />
-        </div>
         <PagedTable
+          key={dim}
           rows={rows}
           cols={namedCols(costOnly, dim === "model" ? data.model_price_states : undefined, dim === "squad" ? squadMemberCounts : undefined)}
+          initialSort={DEFAULT_SORT}
+          onSortChange={setSort}
           onRow={dim === "squad" ? undefined : (x) => onQuery(x.name)}
           detail={
             dim === "squad"
               ? (x) => (
                   <SquadMemberBreakdown
                     members={membersBySquad.get(x.id || "") || []}
-                    metric={effectiveMetric}
-                    emptyText={x.id === "(none)" ? "独立智能体未归属 Squad，不展示成员构成。" : "该小队暂无成员归属明细。"}
+                    metric={sortMetric}
+                    emptyText={x.id === "(none)" ? "独立智能体没有归属小队，不展示成员构成。" : "该小队暂无成员归属明细。"}
                   />
                 )
               : undefined
@@ -316,16 +312,16 @@ export function UsagePage({ days, reload, noCache, query, onQuery, onNavigate, p
         />
         {costOnly ? (
           <p className="mt-2 text-caption text-muted-foreground">
-            模型供应商维度仅统计用量，不重复计算耗时与运行数。
+            模型供应商分类仅统计用量，不重复计算耗时与运行数。
           </p>
         ) : null}
-      </Card>
-      <Card title={<Heading icon={Layers}>按运行</Heading>} extra={<span className="text-caption text-muted-foreground">按费用排序，最多 200 条</span>}>
+      </TableCard>
+      <Card title={<Heading>运行明细</Heading>} extra={<span className="text-caption text-muted-foreground">按费用排序，最多 200 条</span>}>
         <PagedTable
           rows={tasks}
           cols={taskCols}
           rowActions={(x) => [{ label: "复制运行 ID", value: x.task_id }]}
-          exportName="按运行"
+          exportName="运行明细"
           csv={(x) => [
             x.started_at,
             x.task_id,
@@ -342,21 +338,23 @@ export function UsagePage({ days, reload, noCache, query, onQuery, onNavigate, p
         />
       </Card>
       <Card
-        title={
-          <button type="button" className="inline-flex items-center gap-1.5" onClick={() => setDetailParam(detail ? "0" : "1")}>
-            {detail ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
-            <Heading icon={FileSpreadsheet}>每日明细</Heading>
-          </button>
+        title={<Heading>每日明细</Heading>}
+        extra={
+          <div className="flex items-center gap-2">
+            <span className="text-caption text-muted-foreground">{fmtNum(dailyModels.length)} 行</span>
+            <Button
+              variant="outline"
+              size="md"
+              aria-expanded={detail}
+              onClick={() => setDetailParam(detail ? "0" : "1")}
+            >
+              {detail ? "收起明细" : "展开明细"}
+              <ChevronDown className={detail ? "size-3.5 rotate-180 transition-transform" : "size-3.5 transition-transform"} />
+            </Button>
+          </div>
         }
-        extra={<span className="text-caption text-muted-foreground">{fmtNum(dailyModels.length)} 行</span>}
       >
-        {detail ? (
-          <DailyModelTable rows={dailyModels} />
-        ) : (
-          <button type="button" className="text-caption text-primary hover:underline" onClick={() => setDetailParam("1")}>
-            展开全部
-          </button>
-        )}
+        {detail ? <DailyModelTable rows={dailyModels} /> : null}
       </Card>
     </div>
   );

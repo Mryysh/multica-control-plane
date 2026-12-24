@@ -358,11 +358,11 @@ func summarizeCrossDimension(out OpsCrossDimension) OpsCrossDimension {
 	}
 	if len(bad) == 0 {
 		out.Status = OpsStatusOK
-		out.Detail = fmt.Sprintf("五个维度合计一致（%s Token）。", humanTokens(out.TotalTokens))
+		out.Detail = fmt.Sprintf("五个分类汇总一致（%s Token）。", humanTokens(out.TotalTokens))
 		return out
 	}
 	out.Status = OpsStatusBad
-	out.Detail = "与明细合计不一致：" + strings.Join(bad, "、") + "。"
+	out.Detail = "与明细总量不一致：" + strings.Join(bad, "、") + "。"
 	return out
 }
 
@@ -524,7 +524,7 @@ WHERE status IN ('completed', 'failed', 'cancelled')
 func (p *Postgres) runtimeFreshness(ctx context.Context, now time.Time) OpsFreshness {
 	item := OpsFreshness{
 		Key:    "runtimes",
-		Label:  "运行时心跳",
+		Label:  "最近上报",
 		Feeds:  "运行时 / 智能体",
 		Source: "agent_runtime",
 		Kind:   OpsKindDirect,

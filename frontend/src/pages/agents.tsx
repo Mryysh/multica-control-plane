@@ -19,8 +19,11 @@ import { useUrlParam } from "../lib/url-state";
 import { Button } from "../components/button";
 import { Collapsible, Pill, StatusPill, Sub } from "../components/blocks";
 import { Modal } from "../components/console";
+import { Heading } from "../components/field";
+import { MiniMetric as Metric } from "../components/summary";
+import { TableCard } from "../components/section";
 import { PagedTable, type Col } from "../components/table";
-import { Card, ErrorState, Kpi, KpiStrip, LoadingBar, SearchBox, Seg, Skeleton } from "../components/ui";
+import { ErrorState, Kpi, KpiStrip, LoadingBar, SearchBox, Seg, Skeleton } from "../components/ui";
 import type { PageProps, SearchProps } from "./page-props";
 
 // 与运行时页同一套中文部署类型，避免表格副文案里冒出 local / cloud。
@@ -46,14 +49,14 @@ const CSV_HEADERS = [
   "模型供应商",
   "部署类型",
   "运行时状态",
-  "最近心跳",
+  "最近上报",
   "最近运行",
-  "窗口内运行",
+  "时间范围内运行",
   "完成",
   "失败",
   "取消",
   "成功率",
-  "未上报用量运行",
+  "未上报用量的运行数",
   "Token",
   "费用",
   "单次成功成本",
@@ -116,16 +119,6 @@ function ChipList({ items }: { items: string[] }) {
   );
 }
 
-function Metric({ label, value, sub }: { label: string; value: string; sub?: string }) {
-  return (
-    <div className="min-w-0">
-      <div className="text-caption text-muted-foreground">{label}</div>
-      <div className="mt-0.5 text-title-sm font-semibold tabular-nums">{value}</div>
-      {sub ? <div className="mt-0.5 text-caption text-muted-foreground">{sub}</div> : null}
-    </div>
-  );
-}
-
 function Field({ label, value, muted }: { label: string; value: ReactNode; muted?: boolean }) {
   return (
     <div className="min-w-0">
@@ -166,13 +159,13 @@ function AgentProfileModal({
       onClose={onClose}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="outline" size="md" onClick={onClose}>
             关闭
           </Button>
-          <Button variant="outline" onClick={() => onNavigate("runs", agent.name)}>
+          <Button variant="outline" size="md" onClick={() => onNavigate("runs", agent.name)}>
             查看运行记录
           </Button>
-          <Button variant="primary" onClick={() => onNavigate("stats", agent.name, "usage", { dim: "agent" })}>
+          <Button variant="primary" size="md" onClick={() => onNavigate("stats", agent.name, "usage", { dim: "agent" })}>
             查看用量明细
           </Button>
         </>
@@ -180,10 +173,10 @@ function AgentProfileModal({
     >
       <div className="space-y-5">
         <section>
-          <h3 className="mb-2 text-label font-medium text-foreground">窗口概览（近 {days} 天）</h3>
+          <h3 className="mb-2 text-label font-medium text-foreground">概览（近 {days} 天）</h3>
           <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
             <Metric
-              label="窗口内运行"
+              label="时间范围内运行"
               value={fmtNum(agent.tasks)}
               sub={`完成 ${fmtNum(agent.completed_tasks)} · 失败 ${fmtNum(agent.failed_tasks)} · 取消 ${fmtNum(agent.cancelled_tasks)}`}
             />
@@ -195,7 +188,7 @@ function AgentProfileModal({
           </div>
           {agent.tasks_without_usage > 0 ? (
             <p className="mt-3 text-caption text-muted-foreground">
-              有 {fmtNum(agent.tasks_without_usage)} 次已结束运行未上报用量，Token 与费用只是下限。
+              有 {fmtNum(agent.tasks_without_usage)} 次已结束运行未上报用量，Token 与费用实际会更高。
             </p>
           ) : null}
         </section>
@@ -207,7 +200,7 @@ function AgentProfileModal({
             <Field label="工作区" value={agent.workspace} />
             <Field label="模型" value={agent.model || "运行时默认"} muted={!agent.model} />
             <Field label="运行时" value={runtimeText(agent)} />
-            <Field label="最近心跳" value={fmtTime(agent.last_seen_at)} />
+            <Field label="最近上报" value={fmtTime(agent.last_seen_at)} />
             <Field label="来源模板" value={agent.template_name || "—"} muted={!agent.template_name} />
             <Field
               label="所属小队"
@@ -265,7 +258,7 @@ export function AgentsPage({ days, reload, noCache, onNavigate, query, onQuery }
     {
       key: "name",
       label: "智能体",
-      width: "21%",
+      width: "19%",
       sort: (a) => a.name,
       cell: (a) => {
         const owner = a.owner_name || a.owner_oa_account || "";
@@ -289,7 +282,7 @@ export function AgentsPage({ days, reload, noCache, onNavigate, query, onQuery }
     {
       key: "model",
       label: "模型 / 运行时",
-      width: "16%",
+      width: "17%",
       sort: (a) => a.model || a.runtime_name || "",
       hint: "模型为空时由运行时默认决定，这一列显示运行时名称。",
       cell: (a) => {
@@ -307,9 +300,9 @@ export function AgentsPage({ days, reload, noCache, onNavigate, query, onQuery }
     {
       key: "runtime_status",
       label: "状态",
-      width: "15%",
+      width: "14%",
       sort: (a) => (a.runtime_status === "online" ? 1 : 0),
-      hint: "在线状态与副文案的最近心跳来自运行时。",
+      hint: "在线状态与最近上报时间来自运行时。",
       cell: (a) => (
         <div>
           <Pill on={a.runtime_status === "online"} onText="在线" offText="离线" />
@@ -319,8 +312,8 @@ export function AgentsPage({ days, reload, noCache, onNavigate, query, onQuery }
     },
     {
       key: "tasks",
-      label: "窗口内运行",
-      width: "15%",
+      label: "时间范围内运行",
+      width: "17%",
       sort: (a) => a.tasks,
       align: "right",
       hint: "只统计已开始的运行（完成 / 失败 / 取消）；成功率 = 完成 ÷（完成 + 失败），不含主动取消。已归档智能体不在本页，但仍保留在统计页按智能体明细；错误页失败数含未启动即失败的运行。",
@@ -337,7 +330,7 @@ export function AgentsPage({ days, reload, noCache, onNavigate, query, onQuery }
       width: "12%",
       sort: (a) => a.cost_usd,
       align: "right",
-      hint: "费用按价目估算；有运行未上报用量时加 ≥，实际只会更高。",
+      hint: "费用按价目估算；有运行未上报用量时，数字前加 ≥，实际会更高。",
       cell: (a) => (
         <div>
           <div>{fmtAgentCost(a)}</div>
@@ -363,7 +356,7 @@ export function AgentsPage({ days, reload, noCache, onNavigate, query, onQuery }
   const costHint = !hasUsageTotals
     ? totals.withoutUsage > 0
       ? `${fmtNum(totals.withoutUsage)} 次运行未上报用量`
-      : "窗口内没有用量记录"
+      : "所选时间范围内没有用量记录"
     : `${fmtNum(totals.tokens)} Token${totals.withoutUsage > 0 ? ` · ${fmtNum(totals.withoutUsage)} 次未上报用量` : ""}`;
 
   return (
@@ -371,49 +364,52 @@ export function AgentsPage({ days, reload, noCache, onNavigate, query, onQuery }
       <LoadingBar active={loading} />
       <KpiStrip>
         <Kpi label="智能体" value={fmtNum(totals.total)} hint={`在线 ${fmtNum(totals.online)} · 离线 ${fmtNum(totals.offline)}`} />
-        <Kpi label="窗口内有运行" value={fmtNum(totals.active)} hint={`运行 ${fmtNum(totals.tasks)} 次`} />
+        <Kpi label="时间范围内有运行" value={fmtNum(totals.active)} hint={`运行 ${fmtNum(totals.tasks)} 次`} />
         <Kpi label="有失败" value={fmtNum(totals.failedAgents)} hint={`失败 ${fmtNum(totals.failed)} 次`} />
-        <Kpi label="窗口费用" value={costValue} hint={costHint} />
+        <Kpi label="时间范围内费用" value={costValue} hint={costHint} />
       </KpiStrip>
-      <SearchBox
-        value={q}
-        onChange={onQuery}
-        placeholder="搜索智能体 / 所有者 / 工作区 / 标签"
-        total={items.length}
-        shown={filtered.length}
-      />
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Seg<AgentView> value={view} options={VIEW_OPTIONS} onChange={setView} />
-        {labels.length ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-caption text-muted-foreground">标签</span>
-            <Collapsible items={labels}>
-              {(shown) => (
-                <>
-                  <button
-                    type="button"
-                    className={`rounded-full px-2 py-0.5 text-caption ${!label ? "bg-primary text-primary-foreground" : "bg-muted"}`}
-                    onClick={() => setLabel("")}
-                  >
-                    全部
-                  </button>
-                  {shown.map((l) => (
-                    <button
-                      key={l}
-                      type="button"
-                      className={`rounded-full px-2 py-0.5 text-caption ${label === l ? "bg-primary text-primary-foreground" : "bg-muted"}`}
-                      onClick={() => setLabel(l)}
-                    >
-                      {l}
-                    </button>
-                  ))}
-                </>
-              )}
-            </Collapsible>
-          </div>
-        ) : null}
-      </div>
-      <Card>
+      <TableCard
+        title={<Heading>智能体列表</Heading>}
+        toolbar={
+          <SearchBox
+            value={q}
+            onChange={onQuery}
+            placeholder="搜索智能体 / 所有者 / 工作区 / 标签"
+            total={items.length}
+            shown={filtered.length}
+          >
+              <Seg<AgentView> value={view} options={VIEW_OPTIONS} onChange={setView} />
+              {labels.length ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-caption text-muted-foreground">标签</span>
+                  <Collapsible items={labels}>
+                    {(shown) => (
+                      <>
+                        <button
+                          type="button"
+                          className={`h-8 rounded-md px-3 text-label ${!label ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground"}`}
+                          onClick={() => setLabel("")}
+                        >
+                          全部
+                        </button>
+                        {shown.map((l) => (
+                          <button
+                            key={l}
+                            type="button"
+                            className={`h-8 rounded-md px-3 text-label ${label === l ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground"}`}
+                            onClick={() => setLabel(l)}
+                          >
+                            {l}
+                          </button>
+                        ))}
+                      </>
+                    )}
+                  </Collapsible>
+                </div>
+              ) : null}
+          </SearchBox>
+        }
+      >
         <PagedTable
           rows={filtered}
           cols={cols}
@@ -454,7 +450,7 @@ export function AgentsPage({ days, reload, noCache, onNavigate, query, onQuery }
             (a.labels || []).join(" / "),
           ]}
         />
-      </Card>
+      </TableCard>
       {current ? (
         <AgentProfileModal agent={current} days={days} onClose={() => setSelected(null)} onNavigate={onNavigate} />
       ) : null}

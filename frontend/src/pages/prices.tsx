@@ -6,18 +6,19 @@ import type { Price, PriceAlias, PriceHit, PriceIgnore, UnmappedModel, UsageRepo
 import { useLoad } from "../lib/useLoad";
 import { useUrlParam } from "../lib/url-state";
 import { Collapsible, StatusPill, Sub } from "../components/blocks";
-import { Button } from "../components/button";
+import { Button, btnClass } from "../components/button";
+import { Heading } from "../components/field";
 import { PagedTable, type Col } from "../components/table";
 import { Note } from "../components/note";
 import { Card, LoadingBar, SearchBox, Seg, Skeleton, ErrorState } from "../components/ui";
 
 const emptyPriceForm = { key: "", input: "", output: "", cache_read: "", cache_write: "", is_free: false };
-// 四段单价：输入、输出必填，缓存读写可留空（按 0 算）。
+// 四段单价：输入、输出必填，缓存读取与缓存写入可留空（按 0 算）。
 const PRICE_FIELDS = [
   ["input", "输入", true],
   ["output", "输出", true],
-  ["cache_read", "缓存读", false],
-  ["cache_write", "缓存写", false],
+  ["cache_read", "缓存读取", false],
+  ["cache_write", "缓存写入", false],
 ] as const;
 
 export type PriceForm = typeof emptyPriceForm;
@@ -129,7 +130,7 @@ export type UnmappedGroups = {
 };
 
 // splitUnmapped 把未映射用量按性质分组：
-// - ignored：管理员已标记「不计价」，不计入缺价目提醒；
+// - ignored：管理员已标记「不计价」，不计入未维护价格提醒；
 // - actionable：普通型号，可以选价目绑定、补价或确认免费；
 // - gateway：网关路由分组，需业务确认实际路由到哪个模型；
 // - unreported：客户端上报的模型名为 unknown 或 auto，无法自动判断对应模型。
@@ -168,8 +169,8 @@ function hitCols(): Col<PriceHit>[] {
     { key: "source", label: "来源", sort: (x) => x.source, cell: (x) => hitSource(x.source) },
     { key: "input", label: "输入", sort: (x) => x.input, cell: (x) => fmtUnitPrice(x.input) },
     { key: "output", label: "输出", sort: (x) => x.output, cell: (x) => fmtUnitPrice(x.output) },
-    { key: "cache_read", label: "缓存读", cell: (x) => fmtUnitPrice(x.cache_read) },
-    { key: "cache_write", label: "缓存写", cell: (x) => fmtUnitPrice(x.cache_write) },
+    { key: "cache_read", label: "缓存读取", cell: (x) => fmtUnitPrice(x.cache_read) },
+    { key: "cache_write", label: "缓存写入", cell: (x) => fmtUnitPrice(x.cache_write) },
   ];
 }
 
@@ -191,15 +192,11 @@ function PricePicker({
   return (
     <div className="mt-2 w-full rounded-md border border-surface-border p-2">
       <div className="flex items-center gap-2">
-        <input
-          value={s}
-          onChange={(e) => setS(e.target.value)}
-          placeholder="搜索模型名称"
-          className="h-7 flex-1 rounded-md border border-surface-border bg-card px-2 text-caption"
-        />
-        <button type="button" className="text-caption text-muted-foreground hover:underline" onClick={onClose}>
+        {/* 复用统一搜索框，避免第三个「像搜索框但样式不同」的自绘输入。 */}
+        <SearchBox value={s} onChange={setS} placeholder="搜索模型名称" />
+        <Button variant="outline" size="md" onClick={onClose}>
           关闭
-        </button>
+        </Button>
       </div>
       <div className="mt-1.5 flex flex-wrap gap-1">
         {needle ? (
@@ -208,7 +205,7 @@ function PricePicker({
               <button
                 key={x.key}
                 type="button"
-                className="rounded-full border border-surface-border px-2 py-0.5 font-mono text-caption hover:bg-muted"
+                className="h-6 rounded-md border border-surface-border px-2 font-mono text-caption hover:bg-muted"
                 onClick={() => onPick(x.key)}
               >
                 {x.key}
@@ -223,7 +220,7 @@ function PricePicker({
               key={c.price_key}
               type="button"
               title={suggestWhy(c.why)}
-              className="rounded-full border border-surface-border px-2 py-0.5 font-mono text-caption hover:bg-muted"
+              className="h-6 rounded-md border border-surface-border px-2 font-mono text-caption hover:bg-muted"
               onClick={() => onPick(c.price_key)}
             >
               {c.price_key}
@@ -256,7 +253,7 @@ function PriceInputs({
           min={0}
           step="any"
           disabled={form.is_free}
-          className="h-7 w-24 rounded-md border border-surface-border bg-card px-2 text-caption disabled:opacity-50"
+          className="h-6 w-24 rounded-md border border-surface-border bg-card px-2 text-caption disabled:opacity-50"
           onChange={(e) => onChange({ ...form, [f]: e.target.value })}
         />
       ))}
@@ -291,7 +288,7 @@ export function PricesPage({
   days?: number;
 }) {
   const [q, setQ] = useUrlParam<string>("q", "");
-  // 窗口跟随页面：总览 / 用量的缺价目提示是按当前窗口算的，价目页必须用同一个窗口，
+  // 窗口跟随页面：总览 / 用量的未维护价格提示是按当前窗口算的，价目页必须用同一个窗口，
   // 否则从提示点进来会看不到那几个型号。
   const { data, error, loading, retry } = useLoad(`prices:${tick}:${noCache}:${days}`, async (signal) => {
     const [p, a, g, u] = await Promise.all([
@@ -346,7 +343,7 @@ export function PricesPage({
     return needle ? rows.filter((h) => h.usage_key.toLowerCase().includes(needle) || h.catalog_key.toLowerCase().includes(needle)) : rows;
   }, [data, needle]);
   const unmappedGroups = useMemo(() => splitUnmapped(unmapped), [unmapped]);
-  // 缺价目提醒只看未忽略的用量；已标记「不计价」的单独归到「已忽略」区。
+  // 未维护价格提醒只看未忽略的用量；已标记「不计价」的单独归到「已忽略」区。
   const pendingCount = unmappedGroups.actionable.length + unmappedGroups.gateway.length + unmappedGroups.unreported.length;
   const pendingTokens = useMemo(
     () => [...unmappedGroups.actionable, ...unmappedGroups.gateway, ...unmappedGroups.unreported].reduce((n, m) => n + (m.tokens || 0), 0),
@@ -492,7 +489,7 @@ export function PricesPage({
     }
   }
 
-  // 标记不计价：不再计入缺价目提醒，费用仍按 0 记；恢复处理则重新回到待处理。
+  // 标记不计价：不再计入未维护价格提醒，费用仍按 0 记；恢复处理则重新回到待处理。
   async function ignoreUsage(key: string) {
     setMsg("");
     try {
@@ -526,7 +523,7 @@ export function PricesPage({
         min={0}
         step="any"
         disabled={ed.form.is_free}
-        className="h-7 w-20 rounded-md border border-surface-border bg-card px-2 text-caption disabled:opacity-50"
+        className="h-6 w-20 rounded-md border border-surface-border bg-card px-2 text-caption disabled:opacity-50"
         onChange={(e) => setEditing({ ...ed, form: { ...ed.form, [field]: e.target.value } })}
       />
     );
@@ -572,8 +569,8 @@ export function PricesPage({
     },
     { key: "input", label: "输入", sort: (x) => x.input, cell: (x) => priceCell(x, "input") },
     { key: "output", label: "输出", sort: (x) => x.output, cell: (x) => priceCell(x, "output") },
-    { key: "cache_read", label: "缓存读", sort: (x) => x.cache_read, cell: (x) => priceCell(x, "cache_read") },
-    { key: "cache_write", label: "缓存写", sort: (x) => x.cache_write, cell: (x) => priceCell(x, "cache_write") },
+    { key: "cache_read", label: "缓存读取", sort: (x) => x.cache_read, cell: (x) => priceCell(x, "cache_read") },
+    { key: "cache_write", label: "缓存写入", sort: (x) => x.cache_write, cell: (x) => priceCell(x, "cache_write") },
     { key: "source", label: "来源", cell: (x) => priceSourceText(x.source) },
     {
       key: "updated_at",
@@ -608,19 +605,19 @@ export function PricesPage({
             {!x.is_free && isZeroPrice(x) ? (
               <button
                 type="button"
-                className="rounded-md px-2 py-1 hover:bg-muted"
-                title="标记为免费"
+                className={btnClass("ghost", "sm", "text-muted-foreground hover:text-foreground")}
+                title="标为免费"
                 onClick={() => markFree([x.key])}
               >
                 标为免费
               </button>
             ) : null}
-            <button type="button" className="rounded-md px-2 py-1 hover:bg-muted" onClick={() => startEdit(x)}>
+            <button type="button" className={btnClass("ghost", "sm")} onClick={() => startEdit(x)}>
               编辑
             </button>
             <button
               type="button"
-              className="rounded-md px-2 py-1 hover:bg-muted"
+              className={btnClass("ghost", "sm", "text-destructive hover:bg-destructive/10")}
               onClick={async () => {
                 if (!confirm(`删除价目「${x.key}」？删除后将按默认价目计算。`)) return;
                 try {
@@ -645,7 +642,16 @@ export function PricesPage({
       label: "对应价目",
       sort: (x) => x.price_key,
       cell: (x) => (
-        <button type="button" className="font-mono text-left hover:underline" onClick={() => setQ(x.price_key)}>
+        <button
+          type="button"
+          title={`在价目表中筛选「${x.price_key}」`}
+          aria-label={`在价目表中筛选 ${x.price_key}`}
+          className="rounded-md px-1.5 py-0.5 text-left font-mono text-primary hover:bg-primary/10"
+          onClick={() => {
+            setQ(x.price_key);
+            document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+        >
           {x.price_key}
         </button>
       ),
@@ -664,7 +670,7 @@ export function PricesPage({
       cell: (x) => (
         <button
           type="button"
-          className="rounded-md px-2 py-1 hover:bg-muted"
+          className={btnClass("ghost", "sm", "text-destructive hover:bg-destructive/10")}
           onClick={async () => {
             if (!confirm(`解除绑定「${x.usage_key}」？解除后将按默认价目计算。`)) return;
             try {
@@ -710,7 +716,7 @@ export function PricesPage({
               </Button>
             </span>
           </div>
-          {pendingMsg ? <p className="mt-1 text-destructive">{pendingMsg}</p> : null}
+          {pendingMsg ? <div className="mt-1"><Note tone="danger">{pendingMsg}</Note></div> : null}
         </div>
       );
     }
@@ -775,10 +781,8 @@ export function PricesPage({
         <SearchBox value={q} onChange={setQ} placeholder="搜索模型或价目" />
         <span className="text-caption text-muted-foreground">单位 USD / 百万 Token</span>
       </div>
-      <p className="text-caption text-muted-foreground">
-        费用按 Multica 官方价优先估算，未收录的型号可使用本页价目补充。
-      </p>
-      {msg ? <p className="text-destructive">{msg}</p> : null}
+      <Note>费用按 Multica 官方价优先估算，未收录的型号可使用本页价目补充。</Note>
+      {msg ? <Note tone="danger">{msg}</Note> : null}
       {pendingCount > 0 || ignoredRows.length > 0 ? (
         <Card
           title={
@@ -792,7 +796,7 @@ export function PricesPage({
             <span className="text-caption text-muted-foreground">
               近 {days} 天 ·{" "}
               {pendingCount > 0
-                ? fmtNum(pendingTokens) + " Token 未计价（" + fmtPct(pendingShare) + "）"
+                ? fmtNum(pendingTokens) + " Token 未计入费用（" + fmtPct(pendingShare) + "）"
                 : "已忽略 " + fmtNum(ignoredRows.length) + " 个用量"}
             </span>
           }
@@ -845,7 +849,7 @@ export function PricesPage({
                 已忽略（不计价） · {fmtNum(ignoredRows.length)} 个 · {fmtNum(tokensOf(ignoredRows))} Token
               </p>
               <p className="mt-1 text-caption text-muted-foreground">
-                不计入缺价目提醒，费用按 0 计；需要时可恢复处理。
+                不计入未维护价格提醒，费用按 0 计；需要时可恢复处理。
               </p>
               <Collapsible items={ignoredRows}>
                 {(shown) => (
@@ -879,7 +883,7 @@ export function PricesPage({
         </Card>
       ) : null}
       <Card
-        title="价目表"
+        title={<Heading>价目表</Heading>}
         extra={
           <span className="flex flex-wrap items-center gap-2">
             <Seg
@@ -897,7 +901,7 @@ export function PricesPage({
               <Button
                 variant="outline"
                 size="md"
-                title={`将当前列表中 ${freeLooking.length} 个免费候选标记为免费`}
+                title={`将当前列表中 ${freeLooking.length} 个免费候选标为免费`}
                 onClick={() => markFree(freeLooking.map((x) => x.key))}
               >
                 标记免费 {freeLooking.length} 条
@@ -918,9 +922,9 @@ export function PricesPage({
               <span className="text-caption text-muted-foreground">
                 按模型名称覆盖已有记录，未提及的行保持不变；已标记免费的模型在导入价格为 0 时保留标记。
               </span>
-              <button type="button" className="text-caption text-muted-foreground hover:underline" onClick={() => setImportOpen(false)}>
+              <Button variant="ghost" size="sm" onClick={() => setImportOpen(false)}>
                 关闭
-              </button>
+              </Button>
             </div>
             <form
               className="space-y-2"
@@ -948,7 +952,7 @@ export function PricesPage({
                 }
               }}
             >
-              <textarea value={raw} onChange={(e) => setRaw(e.target.value)} rows={4} className="w-full rounded-md border border-surface-border bg-card p-2 font-mono text-caption" placeholder='{"prices":[...]}' />
+              <textarea value={raw} onChange={(e) => setRaw(e.target.value)} rows={4} className="w-full rounded-md border border-surface-border bg-card p-2 font-mono text-caption outline-none focus:ring-2 focus:ring-ring" placeholder='{"prices":[...]}' />
               {preview ? (
                 <p className="text-caption text-muted-foreground">
                   {"error" in preview
@@ -999,32 +1003,32 @@ export function PricesPage({
             </form>
           </div>
         ) : null}
-        {rowMsg ? <p className="mb-2 text-destructive">{rowMsg}</p> : null}
+        {rowMsg ? <div className="mb-2"><Note tone="danger">{rowMsg}</Note></div> : null}
         <PagedTable
           rows={items}
           cols={cols}
           exportName="价目"
-          csvHeaders={["模型名称", "输入", "输出", "缓存读", "缓存写", "免费", "来源", "更新时间", "更新人"]}
+          csvHeaders={["模型名称", "输入", "输出", "缓存读取", "缓存写入", "免费", "来源", "更新时间", "更新人"]}
           csv={(x) => [x.key, x.input, x.output, x.cache_read, x.cache_write, x.is_free ? "是" : "否", priceSourceText(x.source), x.updated_at || "", x.updated_by || ""]}
           prepend={
             editing && editing.isNew ? (
               <tr className="border-b border-table-row-border bg-muted/20">
-                <td className="px-4 py-2">
+                <td className="px-4 py-3.5">
                   <input
                     value={editing.form.key}
                     placeholder="模型名称（与上报名称一致）"
-                    className="h-7 w-56 rounded-md border border-surface-border bg-card px-2 text-caption"
+                    className="h-6 w-56 rounded-md border border-surface-border bg-card px-2 text-caption"
                     onChange={(e) => setEditing({ ...editing, form: { ...editing.form, key: e.target.value } })}
                   />
                 </td>
-                <td className="px-4 py-2" colSpan={4}>
+                <td className="px-4 py-3.5" colSpan={4}>
                   <div className="flex flex-wrap items-center gap-2">
                     <PriceInputs form={editing.form} onChange={(form) => setEditing({ ...editing, form })} />
                   </div>
                 </td>
-                <td className="px-4 py-2" />
-                <td className="px-4 py-2" />
-                <td className="px-4 py-2">
+                <td className="px-4 py-3.5" />
+                <td className="px-4 py-3.5" />
+                <td className="px-4 py-3.5">
                   <span className="flex gap-2">
                     <Button variant="primary" size="sm" onClick={save}>
                       保存
@@ -1040,7 +1044,7 @@ export function PricesPage({
         />
       </Card>
       {aliases.length ? (
-        <Card title="已绑定别名">
+        <Card title={<Heading>已绑定别名</Heading>}>
           <PagedTable
             rows={aliases}
             cols={aliasCols}
@@ -1051,7 +1055,7 @@ export function PricesPage({
           />
         </Card>
       ) : null}
-      <Card title={`近 ${days} 天自动匹配的型号`}>
+      <Card title={<Heading>{`近 ${days} 天自动匹配的型号`}</Heading>}>
         {hits.length ? (
           <PagedTable
             rows={hits}
@@ -1062,7 +1066,7 @@ export function PricesPage({
             ]}
             rowKey={(x) => x.usage_key}
             exportName="自动匹配的型号"
-            csvHeaders={["用量名称", "Token", "匹配方式", "对应价目", "来源", "输入", "输出", "缓存读", "缓存写", "免费"]}
+            csvHeaders={["用量名称", "Token", "匹配方式", "对应价目", "来源", "输入", "输出", "缓存读取", "缓存写入", "免费"]}
             csv={(x) => [x.usage_key, x.tokens, hitHow(x.how), x.catalog_key, hitSource(x.source), x.input, x.output, x.cache_read, x.cache_write, x.free ? "是" : "否"]}
           />
         ) : (

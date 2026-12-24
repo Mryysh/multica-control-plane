@@ -86,7 +86,7 @@ export function describeRateLimitWindow(
   return view;
 }
 
-/** 最接近上限的窗口：已触顶优先，其次已用百分比最高，没有上报用量的排最后。 */
+/** 最接近上限的窗口：已触顶优先，其次已用百分比最高，未上报用量的排最后。 */
 export function tightestRateLimitWindow(
   views: readonly RateLimitWindowView[],
 ): RateLimitWindowView | undefined {

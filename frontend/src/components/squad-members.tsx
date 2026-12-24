@@ -58,7 +58,7 @@ export function SquadMemberBreakdown({
                   <td className="px-3 py-1.5">
                     <span className="font-medium">{m.agent_name || "未知成员"}</span>
                     {m.is_leader ? (
-                      <span className="ml-1.5 inline-flex shrink-0 rounded-md bg-warning/15 px-1 py-0.5 text-micro font-medium text-warning">
+                      <span className="ml-1.5 inline-flex shrink-0 rounded-md bg-warning/15 px-1 py-0.5 text-micro font-medium text-warning-strong">
                         队长
                       </span>
                     ) : null}
@@ -78,7 +78,7 @@ export function SquadMemberBreakdown({
         </table>
       </div>
       {withoutUsage > 0 ? (
-        <p className="mt-1.5 text-caption text-muted-foreground">未上报用量运行 {fmtNum(withoutUsage)} 次</p>
+        <p className="mt-1.5 text-caption text-muted-foreground">{fmtNum(withoutUsage)} 次运行未上报用量</p>
       ) : null}
     </div>
   );

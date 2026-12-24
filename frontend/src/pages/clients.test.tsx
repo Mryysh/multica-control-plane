@@ -43,7 +43,7 @@ describe("客户端构成占比", () => {
     expect(segs.map((s) => s.color)).toEqual(["var(--dv-cat-1)", "var(--dv-cat-2)", "var(--dv-cat-3)"]);
   });
 
-  it("操作系统按日活记录降序取 Top 5，其余并入中性灰其他", () => {
+  it("操作系统按活跃记录降序取 Top 5，其余并入中性灰其他", () => {
     const segs = osSegments([
       { name: "windows", users: 48, rows: 636 },
       { name: "macos", users: 59, rows: 499 },

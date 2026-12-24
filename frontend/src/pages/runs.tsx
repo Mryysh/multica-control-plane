@@ -1,6 +1,6 @@
 // 运行记录：按任务查看每次运行的时间、智能体、模型、耗时、Token 与费用明细。
 import { useState } from "react";
-import { ChevronDown, ChevronRight, ListTree } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { getJSON } from "../lib/api";
 import { fmtHitRate, fmtNum, fmtPct, fmtTime, fmtUsd } from "../lib/format";
@@ -8,12 +8,14 @@ import { buildRunCostSeries, buildRunCumulativeRows, buildRunSeriesView, type Ru
 import type { IssueRunDetail, RunIssueRow, RunList, TaskRun } from "../lib/types";
 import { useLoad } from "../lib/useLoad";
 import { StatusPill } from "../components/blocks";
+import { Button } from "../components/button";
 import { CHART_AXIS, CHART_BAR_RADIUS, CHART_GRID, axisTicks } from "../components/chart-style";
 import { Heading } from "../components/field";
 import { RunTimeline } from "../components/run-timeline";
 import { Modal } from "../components/console";
+import { TableCard } from "../components/section";
 import { PagedTable, type Col } from "../components/table";
-import { Card, ErrorState, Kpi, KpiStrip, LoadingBar, SearchBox, Seg, Skeleton } from "../components/ui";
+import { ErrorState, Kpi, KpiStrip, LoadingBar, SearchBox, Seg, Skeleton } from "../components/ui";
 import type { PageProps, SearchProps } from "./page-props";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -64,8 +66,8 @@ function RunDetail({ run }: { run: TaskRun }) {
   const parts = [
     { key: "input", label: "输入", tokens: run.input_tokens, cost: run.cost_breakdown.input },
     { key: "output", label: "输出", tokens: run.output_tokens, cost: run.cost_breakdown.output },
-    { key: "cache_read", label: "缓存读", tokens: run.cache_read_tokens, cost: run.cost_breakdown.cache_read },
-    { key: "cache_write", label: "缓存写", tokens: run.cache_write_tokens, cost: run.cost_breakdown.cache_write },
+    { key: "cache_read", label: "缓存读取", tokens: run.cache_read_tokens, cost: run.cost_breakdown.cache_read },
+    { key: "cache_write", label: "缓存写入", tokens: run.cache_write_tokens, cost: run.cost_breakdown.cache_write },
   ];
   const maxCost = Math.max(...parts.map((p) => p.cost), 0);
   return (
@@ -77,7 +79,7 @@ function RunDetail({ run }: { run: TaskRun }) {
             <div className="mt-2 space-y-1.5">
               {parts.map((item) => (
                 <div key={item.key} className="flex items-center gap-2 text-caption">
-                  <span className="w-12 shrink-0 text-muted-foreground">{item.label}</span>
+                  <span className="w-16 shrink-0 text-muted-foreground">{item.label}</span>
                   <div className="h-1.5 min-w-12 flex-1 overflow-hidden rounded-full bg-muted">
                     <div
                       className="h-full rounded-full bg-primary/70"
@@ -116,7 +118,7 @@ function RunDetail({ run }: { run: TaskRun }) {
             <dd className="min-w-0 break-words">
               {run.models.length
                 ? run.models
-                    .map((m) => (m.model || "未上报") + (m.unpriced ? "（未计价）" : "") + " " + fmtNum(m.total_tokens) + " · " + fmtUsd(m.cost_usd))
+                    .map((m) => (m.model || "未上报") + (m.unpriced ? "（未维护价格）" : "") + " " + fmtNum(m.total_tokens) + " · " + fmtUsd(m.cost_usd))
                     .join("；")
                 : "—"}
             </dd>
@@ -136,7 +138,7 @@ function RunDetail({ run }: { run: TaskRun }) {
       </div>
       {(run.unpriced_models || []).length ? (
         <p className="mt-3 text-caption text-muted-foreground">
-          未收录价目的模型：{(run.unpriced_models || []).join("、")}；对应 Token 已计入，费用按 0 计。
+          没有维护价格的模型：{(run.unpriced_models || []).join("、")}；Token 已计入，费用未计入。
         </p>
       ) : null}
     </div>
@@ -148,11 +150,11 @@ function RunRow({ run, open, onToggle }: { run: TaskRun; open: boolean; onToggle
   const modelTitle = run.models.map((m) => m.model).filter(Boolean).join("、");
   const status = STATUS_LABEL[run.status] || run.status;
   return (
-    <div className="rounded-lg border border-surface-border">
+    <div className="overflow-hidden rounded-xl border border-surface-border">
       <button
         type="button"
         onClick={onToggle}
-        className="grid w-full grid-cols-[3rem_minmax(0,1fr)_7rem_7rem_3.5rem_4rem_4.5rem_1rem] items-center gap-2 px-3 py-2 text-left hover:bg-muted/40"
+        className="grid w-full grid-cols-[3rem_minmax(0,1fr)_7rem_7rem_3.5rem_4rem_4.5rem_5rem] items-center gap-2 px-3 py-2 text-left hover:bg-muted/40"
       >
         <span className="text-caption tabular-nums text-muted-foreground">{fmtHour(run.started_at)}</span>
         <span className="min-w-0 truncate text-label" title={run.trigger}>
@@ -234,8 +236,8 @@ function runSegmentColor(groupBy: RunGroupBy, label: string, index: number) {
   if (groupBy === "type") {
     if (label === "输入") return "var(--chart-1)";
     if (label === "输出") return "var(--chart-2)";
-    if (label === "缓存读") return "var(--chart-4)";
-    if (label === "缓存写") return "var(--chart-3)";
+    if (label === "缓存读取") return "var(--chart-4)";
+    if (label === "缓存写入") return "var(--chart-3)";
     return "var(--muted-foreground)";
   }
   if (label === "其他") return "var(--muted-foreground)";
@@ -399,7 +401,17 @@ function RunDetailModal({ issue, days, onClose }: { issue: RunIssueRow; days: nu
   );
   const description = data ? data.identifier + " · " + data.title : issue.identifier + " · " + issue.title;
   return (
-    <Modal title="运行记录" description={description} onClose={onClose} wide>
+    <Modal
+      title="运行记录"
+      description={description}
+      onClose={onClose}
+      wide
+      footer={
+        <Button variant="outline" size="md" onClick={onClose}>
+          关闭
+        </Button>
+      }
+    >
       <div className="space-y-4">
         <LoadingBar active={loading} />
         {error ? (
@@ -408,11 +420,11 @@ function RunDetailModal({ issue, days, onClose }: { issue: RunIssueRow; days: nu
           <Skeleton />
         ) : (
           <>
-            <KpiStrip cols={5}>
+            <KpiStrip cols={5} radius="xl">
               <Kpi
                 label="已花费"
                 value={fmtUsd(data.totals.cost_usd)}
-                hint={data.totals.unpriced_models?.length ? "含未计价模型" : "含供应商报价与估算"}
+                hint={data.totals.unpriced_models?.length ? "含未维护价格的模型" : "含供应商报价与估算"}
               />
               <Kpi
                 label="Token"
@@ -422,7 +434,7 @@ function RunDetailModal({ issue, days, onClose }: { issue: RunIssueRow; days: nu
               <Kpi label="输出" value={fmtNum(data.totals.output_tokens)} hint={"输入 " + fmtNum(data.totals.input_tokens)} />
               <Kpi label="智能体工作" value={fmtSeconds(data.totals.run_seconds)} hint={"历时 " + fmtSeconds(data.totals.elapsed_seconds)} />
               <Kpi
-                label="运行次数"
+                label="运行数"
                 value={fmtNum(data.totals.runs)}
                 hint={
                   data.totals.failed || data.totals.cancelled
@@ -435,7 +447,7 @@ function RunDetailModal({ issue, days, onClose }: { issue: RunIssueRow; days: nu
             </KpiStrip>
             {data.totals.unpriced_models?.length ? (
               <p className="text-caption text-muted-foreground">
-                未收录价目的模型：{data.totals.unpriced_models.join("、")}；对应 Token 已计入，费用按 0 计。
+                没有维护价格的模型：{data.totals.unpriced_models.join("、")}；Token 已计入，费用未计入。
               </p>
             ) : null}
             <RunCostChart runs={data.runs || []} />
@@ -470,7 +482,7 @@ export function RunsPage({ days, reload, noCache, query, onQuery }: PageProps & 
     {
       key: "title",
       label: "任务",
-      width: "36%",
+      width: "21.6%",
       sort: (x) => x.title,
       cell: (x) => (
         <div className="min-w-0 max-w-[26rem]">
@@ -485,12 +497,12 @@ export function RunsPage({ days, reload, noCache, query, onQuery }: PageProps & 
         </div>
       ),
     },
-    { key: "workspace", label: "工作区", width: "15%", sort: (x) => x.workspace, cell: (x) => <span className="whitespace-nowrap">{x.workspace || "—"}</span> },
-    { key: "project", label: "模块", width: "14%", sort: (x) => x.project || "", cell: (x) => <span className="block max-w-40 truncate" title={x.project}>{x.project || "—"}</span> },
-    { key: "agent", label: "智能体", width: "15%", sort: (x) => x.agent || "", cell: (x) => <span className="block max-w-40 truncate" title={x.agent}>{x.agent || "—"}</span> },
-    { key: "runs", label: "运行数", width: "7%", align: "right", sort: (x) => x.runs, cell: (x) => fmtNum(x.runs) },
-    { key: "run_seconds", label: "耗时", width: "7%", align: "right", sort: (x) => x.run_seconds, cell: (x) => fmtSeconds(x.run_seconds) },
-    { key: "last_run_at", label: "最近运行", width: "11%", sort: (x) => x.last_run_at || "", cell: (x) => <span className="whitespace-nowrap">{fmtTime(x.last_run_at)}</span> },
+    { key: "workspace", label: "工作区", width: "15.4%", sort: (x) => x.workspace, cell: (x) => <span className="whitespace-nowrap">{x.workspace || "—"}</span> },
+    { key: "project", label: "模块", width: "12%", sort: (x) => x.project || "", cell: (x) => <span className="block max-w-40 truncate" title={x.project}>{x.project || "—"}</span> },
+    { key: "agent", label: "智能体", width: "15.1%", sort: (x) => x.agent || "", cell: (x) => <span className="block max-w-40 truncate" title={x.agent}>{x.agent || "—"}</span> },
+    { key: "runs", label: "运行数", width: "9%", align: "right", sort: (x) => x.runs, cell: (x) => fmtNum(x.runs) },
+    { key: "run_seconds", label: "耗时", width: "8.9%", align: "right", sort: (x) => x.run_seconds, cell: (x) => fmtSeconds(x.run_seconds) },
+    { key: "last_run_at", label: "最近运行", width: "18%", sort: (x) => x.last_run_at || "", cell: (x) => <span className="whitespace-nowrap">{fmtTime(x.last_run_at)}</span> },
   ];
 
   return (
@@ -498,22 +510,27 @@ export function RunsPage({ days, reload, noCache, query, onQuery }: PageProps & 
       <LoadingBar active={loading} />
       <KpiStrip cols={4}>
         <Kpi label="任务数" value={fmtNum(data.total ?? all.length)} hint={"近 " + days + " 天有运行记录"} />
-        <Kpi label="运行次数" value={fmtNum(totalRuns)} hint={"失败 " + fmtNum(totalFailed) + " 次"} />
-        <Kpi label="智能体工作" value={fmtSeconds(totalSeconds)} hint="已结束运行的执行时长" />
+        <Kpi label="运行数" value={fmtNum(totalRuns)} hint={"失败 " + fmtNum(totalFailed) + " 次"} />
+        <Kpi label="智能体工作" value={fmtSeconds(totalSeconds)} hint="已结束运行的执行时长合计" />
         <Kpi label="正常任务" value={fmtNum(cleanTasks)} hint="无失败或取消记录" />
       </KpiStrip>
-      <Card
-        title={<Heading icon={ListTree}>任务列表</Heading>}
+      <TableCard
+        title={<Heading>任务列表</Heading>}
         extra={
-          <span className="text-caption text-muted-foreground">
-            共 {fmtNum(data.total ?? all.length)} 个任务
-            {(data.total ?? all.length) > all.length ? "，显示最近 " + all.length + " 个" : ""}
-          </span>
+          (data.total ?? all.length) > all.length ? (
+            <span className="text-caption text-muted-foreground">显示最近 {fmtNum(all.length)} 个</span>
+          ) : undefined
+        }
+        toolbar={
+          <SearchBox
+            value={query}
+            onChange={onQuery}
+            placeholder="搜索任务 / 工作区 / 模块 / 智能体"
+            total={data.total ?? all.length}
+            shown={rows.length}
+          />
         }
       >
-        <div className="mb-3">
-          <SearchBox value={query} onChange={onQuery} placeholder="搜索任务、工作区、模块或智能体" />
-        </div>
         <PagedTable
           rows={rows}
           rowKey={(x) => x.issue_id}
@@ -523,7 +540,7 @@ export function RunsPage({ days, reload, noCache, query, onQuery }: PageProps & 
           rowActions={(x) => [{ label: "复制任务编号", value: x.issue_id }]}
           csv={(x) => [x.identifier, x.title, x.workspace, x.project || "", x.agent || "", x.runs, x.failed, x.cancelled, x.run_seconds, x.last_run_at]}
         />
-      </Card>
+      </TableCard>
       {selected ? <RunDetailModal issue={selected} days={days} onClose={() => setSelected(null)} /> : null}
     </div>
   );

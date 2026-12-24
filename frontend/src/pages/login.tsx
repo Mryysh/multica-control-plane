@@ -123,7 +123,7 @@ export function LoginPage({
               {oidc ? (
                 <a
                   href={`/api/auth/oidc/start?next=${encodeURIComponent(next)}`}
-                  className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-surface-border text-label hover:bg-muted"
+                  className={btnClass("outline", "md", "h-9 w-full")}
                 >
                   使用 OIDC 登录
                 </a>

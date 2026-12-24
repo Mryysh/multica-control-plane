@@ -235,21 +235,25 @@ GROUP BY 1
 // 两者混在一起会让版本分布看不出谁是谁。
 const runtimeRowsSQL = `
 SELECT r.id::text,
-       COALESCE(NULLIF(TRIM(r.custom_name), ''), NULLIF(TRIM(r.name), ''), r.id::text),
+       COALESCE(NULLIF(TRIM(to_jsonb(r)->>'custom_name'), ''), NULLIF(TRIM(r.name), ''), r.id::text),
        COALESCE(r.name, ''),
        r.workspace_id::text, w.name,
        COALESCE(r.owner_id::text, ''), COALESCE(NULLIF(u.name, ''), u.email, ''),
        LOWER(TRIM(COALESCE(r.provider, ''))), r.runtime_mode, r.status,
        COALESCE(r.device_info, ''), COALESCE(r.metadata->>'cli_version', ''),
-       COALESCE(r.daemon_id, ''), COALESCE(r.profile_id::text, ''), COALESCE(r.visibility, ''),
-       COALESCE(r.custom_diy_name, ''), COALESCE(r.max_concurrent_tasks, 0),
+       COALESCE(r.daemon_id, ''), COALESCE(to_jsonb(r)->>'profile_id', ''), COALESCE(to_jsonb(r)->>'visibility', ''),
+       COALESCE(to_jsonb(r)->>'custom_diy_name', ''), COALESCE((to_jsonb(r)->>'max_concurrent_tasks')::bigint, 0),
        COALESCE(ARRAY(
-         SELECT sid::text FROM unnest(COALESCE(r.shared_with, '{}'::uuid[])) AS sid ORDER BY 1
+         SELECT sid FROM jsonb_array_elements_text(
+           CASE WHEN jsonb_typeof(to_jsonb(r)->'shared_with') = 'array' THEN to_jsonb(r)->'shared_with' ELSE '[]'::jsonb END
+         ) AS shared(sid) ORDER BY 1
        ), '{}'),
        COALESCE(ARRAY(
-         SELECT COALESCE(NULLIF(TRIM(u2.chinese_name), ''), NULLIF(TRIM(u2.name), ''), u2.email, sid::text)
-         FROM unnest(COALESCE(r.shared_with, '{}'::uuid[])) AS sid
-         LEFT JOIN "user" u2 ON u2.id = sid
+         SELECT COALESCE(NULLIF(TRIM(to_jsonb(u2)->>'chinese_name'), ''), NULLIF(TRIM(u2.name), ''), u2.email, sid)
+         FROM jsonb_array_elements_text(
+           CASE WHEN jsonb_typeof(to_jsonb(r)->'shared_with') = 'array' THEN to_jsonb(r)->'shared_with' ELSE '[]'::jsonb END
+         ) AS shared(sid)
+         LEFT JOIN "user" u2 ON u2.id::text = sid
          ORDER BY 1
        ), '{}'),
        r.last_seen_at, r.created_at,
@@ -263,13 +267,27 @@ LEFT JOIN "user" u ON u.id = r.owner_id
 
 const runtimeRowsSQLFallback = `
 SELECT r.id::text,
-       COALESCE(NULLIF(TRIM(r.name), ''), r.id::text),
+       COALESCE(NULLIF(TRIM(to_jsonb(r)->>'custom_name'), ''), NULLIF(TRIM(r.name), ''), r.id::text),
        COALESCE(r.name, ''),
        r.workspace_id::text, w.name,
        COALESCE(r.owner_id::text, ''), COALESCE(NULLIF(u.name, ''), u.email, ''),
        LOWER(TRIM(COALESCE(r.provider, ''))), r.runtime_mode, r.status,
        COALESCE(r.device_info, ''), COALESCE(r.metadata->>'cli_version', ''),
-       COALESCE(r.daemon_id, ''), '', '', '', 0, '{}'::text[], '{}'::text[],
+       COALESCE(r.daemon_id, ''), COALESCE(to_jsonb(r)->>'profile_id', ''), COALESCE(to_jsonb(r)->>'visibility', ''),
+       COALESCE(to_jsonb(r)->>'custom_diy_name', ''), COALESCE((to_jsonb(r)->>'max_concurrent_tasks')::bigint, 0),
+       COALESCE(ARRAY(
+         SELECT sid FROM jsonb_array_elements_text(
+           CASE WHEN jsonb_typeof(to_jsonb(r)->'shared_with') = 'array' THEN to_jsonb(r)->'shared_with' ELSE '[]'::jsonb END
+         ) AS shared(sid) ORDER BY 1
+       ), '{}'),
+       COALESCE(ARRAY(
+         SELECT COALESCE(NULLIF(TRIM(to_jsonb(u2)->>'chinese_name'), ''), NULLIF(TRIM(u2.name), ''), u2.email, sid)
+         FROM jsonb_array_elements_text(
+           CASE WHEN jsonb_typeof(to_jsonb(r)->'shared_with') = 'array' THEN to_jsonb(r)->'shared_with' ELSE '[]'::jsonb END
+         ) AS shared(sid)
+         LEFT JOIN "user" u2 ON u2.id::text = sid
+         ORDER BY 1
+       ), '{}'),
        r.last_seen_at, r.created_at,
        (SELECT COUNT(*) FROM agent a
          WHERE a.runtime_id = r.id AND a.kind = 'user' AND a.archived_at IS NULL)::bigint,

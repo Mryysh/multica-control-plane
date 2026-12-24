@@ -1,13 +1,17 @@
 // 操作日志：读取服务端统一审计，支持按时间、动作、结果和关键词筛选。
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Calendar, Check, ChevronDown } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Calendar } from "lucide-react";
 import { api } from "../lib/api";
 import { fmtNum } from "../lib/format";
 import { useLoad } from "../lib/useLoad";
 import { useUrlParam } from "../lib/url-state";
+import { SearchSelect, type SearchSelectOption } from "../components/search-select";
+import { TableCard } from "../components/section";
 import { PagedTable, type Col } from "../components/table";
+import { DEFAULT_PAGE_SIZE } from "../components/pager";
+import { Heading } from "../components/field";
 import { Note } from "../components/note";
-import { cn, Card, LoadingBar, SearchBox, Skeleton } from "../components/ui";
+import { ErrorState, Kpi, KpiStrip, LoadingBar, SearchBox, Seg, Skeleton } from "../components/ui";
 import { StatusBadge } from "../components/console";
 
 type AuditResult = "success" | "failed" | "denied" | "pending";
@@ -20,6 +24,13 @@ const AUDIT_RANGE_OPTIONS: ReadonlyArray<readonly [RangeKey, string]> = [
 ];
 const AUDIT_RANGES: readonly RangeKey[] = AUDIT_RANGE_OPTIONS.map(([key]) => key);
 const AUDIT_RESULTS: readonly ("all" | AuditResult)[] = ["all", "success", "failed", "denied", "pending"];
+const AUDIT_RESULT_OPTIONS: Array<["all" | AuditResult, string]> = [
+  ["all", "全部"],
+  ["success", "成功"],
+  ["failed", "失败"],
+  ["denied", "拒绝"],
+  ["pending", "处理中"],
+];
 
 type ApiAuditItem = {
   id: number;
@@ -70,6 +81,7 @@ function formatTime(value: string) {
     minute: "2-digit",
     second: "2-digit",
     hour12: false,
+    timeZone: "Asia/Shanghai",
   }).format(date);
 }
 
@@ -101,80 +113,15 @@ function sourceLabel(entry?: string) {
 }
 
 
-// 日期范围收进下拉菜单，避免四个分段按钮占满日志筛选条；交互与账号菜单一致。
-function AuditRangeMenu({ value, onChange }: { value: RangeKey; onChange: (value: RangeKey) => void }) {
-  const [open, setOpen] = useState(false);
-  const boxRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (event: MouseEvent) => {
-      if (!boxRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-  const current = AUDIT_RANGE_OPTIONS.find(([key]) => key === value) ?? AUDIT_RANGE_OPTIONS[1];
-  return (
-    <div ref={boxRef} className="relative">
-      <button
-        type="button"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label={"时间范围：" + current[1]}
-        className="inline-flex h-7 items-center gap-1.5 rounded-md border border-surface-border bg-card px-2 text-caption hover:bg-muted"
-        onClick={() => setOpen((next) => !next)}
-      >
-        <Calendar className="size-3.5 text-muted-foreground" />
-        {current[1]}
-        <ChevronDown className={cn("size-3.5 text-muted-foreground transition-transform", open && "rotate-180")} />
-      </button>
-      {open ? (
-        <div
-          role="listbox"
-          aria-label="时间范围"
-          className="absolute left-0 z-20 mt-1 w-32 rounded-lg border border-surface-border bg-popover p-1 shadow-[var(--floating-shadow)]"
-        >
-          {AUDIT_RANGE_OPTIONS.map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              role="option"
-              aria-selected={key === value}
-              className={cn(
-                "flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-label hover:bg-muted",
-                key === value ? "font-medium text-foreground" : "text-muted-foreground",
-              )}
-              onClick={() => {
-                onChange(key);
-                setOpen(false);
-              }}
-            >
-              {label}
-              {key === value ? <Check className="size-3.5 text-foreground" /> : null}
-            </button>
-          ))}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
 export function AuditPage({ tick = 0 }: { tick?: number }) {
   const [range, setRange] = useUrlParam<RangeKey>("range", "7", AUDIT_RANGES);
   const [query, setQuery] = useUrlParam<string>("q", "");
   const [action, setAction] = useUrlParam<string>("action", "all");
   const [result, setResult] = useUrlParam<"all" | AuditResult>("result", "all", AUDIT_RESULTS);
   const [pageParam, setPageParam] = useUrlParam<string>("apage", "1");
-  const [sizeParam, setSizeParam] = useUrlParam<string>("asize", "20");
+  const [sizeParam, setSizeParam] = useUrlParam<string>("asize", String(DEFAULT_PAGE_SIZE));
   const page = Math.max(1, Math.floor(Number(pageParam)) || 1);
-  const pageSize = Math.min(200, Math.max(1, Math.floor(Number(sizeParam)) || 20));
+  const pageSize = Math.min(200, Math.max(1, Math.floor(Number(sizeParam)) || DEFAULT_PAGE_SIZE));
   const setPage = (n: number) => setPageParam(n > 1 ? String(n) : "1");
   const setPageSize = (n: number) => setSizeParam(String(n));
   const [exportError, setExportError] = useState("");
@@ -187,7 +134,7 @@ export function AuditPage({ tick = 0 }: { tick?: number }) {
   params.set("limit", String(pageSize));
   params.set("offset", String((page - 1) * pageSize));
 
-  const { data, error, loading } = useLoad<ApiAuditResponse>(
+  const { data, error, loading, retry } = useLoad<ApiAuditResponse>(
     `audit:${tick}:${params.toString()}`,
     (signal) => api<ApiAuditResponse>(`/api/audit?${params.toString()}`, { signal }),
   );
@@ -196,6 +143,9 @@ export function AuditPage({ tick = 0 }: { tick?: number }) {
     () => new Map((data?.actions ?? []).map((item) => [item.code, item.label])),
     [data?.actions],
   );
+  const actionOptions: SearchSelectOption[] = (data?.actions ?? []).map((item) => ({ value: item.code, label: item.label }));
+  const actionLabel = action === "all" ? "全部操作类型" : actionLabels.get(action) || action;
+  const rangeLabel = (AUDIT_RANGE_OPTIONS.find(([key]) => key === range) ?? AUDIT_RANGE_OPTIONS[1])[1];
 
   const allRows = useMemo<AuditRow[]>(
     () =>
@@ -250,13 +200,13 @@ export function AuditPage({ tick = 0 }: { tick?: number }) {
   const cols: Col<AuditRow>[] = [
     {
       key: "action",
-      label: "操作", width: "13%",
+      label: "操作", width: "12.5%",
       
       cell: (row) => <span className="font-medium">{row.actionLabel}</span>,
     },
     {
       key: "target",
-      label: "操作内容", width: "27%",
+      label: "操作内容", width: "20.5%",
       
       cell: (row) => (
         <div>
@@ -267,18 +217,17 @@ export function AuditPage({ tick = 0 }: { tick?: number }) {
         </div>
       ),
     },
-    { key: "actor", label: "操作人", width: "12%",  cell: (row) => row.actor },
-    { key: "source", label: "操作入口", width: "12%",  cell: (row) => row.source },
-    { key: "ip", label: "IP 地址", width: "11%",  cell: (row) => <span className="font-mono text-caption">{row.ip}</span> },
-    // 13%（约 134px）放不下「2026/12/07 09:15:10」（19 字符需 149px），
-    // 20 行的秒数末位全被裁掉。加到 16%。
-    { key: "at", label: "操作时间", width: "16%", sort: (row) => row.at, cell: (row) => <span className="whitespace-nowrap">{formatTime(row.at)}</span> },
-    { key: "result", label: "结果", width: "12%",  cell: (row) => <ResultBadge result={row.result} /> },
+    { key: "actor", label: "操作人", width: "15.6%",  cell: (row) => row.actor },
+    { key: "source", label: "操作入口", width: "10.5%",  cell: (row) => row.source },
+    { key: "ip", label: "IP 地址", width: "10.8%",  cell: (row) => <span className="font-mono text-caption">{row.ip}</span> },
+    // 各列宽度合计 100%；18% 放得下完整时间「2026/12/07 09:15:10」。
+    { key: "at", label: "操作时间", width: "18%", sort: (row) => row.at, cell: (row) => <span className="whitespace-nowrap">{formatTime(row.at)}</span> },
+    { key: "result", label: "结果", width: "12.1%",  cell: (row) => <ResultBadge result={row.result} /> },
   ];
 
   if (!data && loading) return <Skeleton cards={0} />;
   if (!data && error) {
-    return <Note tone="danger">{error}</Note>;
+    return <ErrorState message={error} onRetry={retry} />;
   }
 
   return (
@@ -287,34 +236,25 @@ export function AuditPage({ tick = 0 }: { tick?: number }) {
       {exportError ? <Note tone="danger">{exportError}</Note> : null}
       <LoadingBar active={loading} />
 
-      <div className="grid grid-cols-2 items-start gap-3 xl:grid-cols-4">
+      <KpiStrip cols={4}>
         {summary.map((item) => (
-          <button
-            key={item.label}
-            type="button"
-            aria-pressed={result === item.key}
-            className={`rounded-2xl border bg-card px-4 py-3 text-left transition-colors ${result === item.key ? "border-primary/40 ring-1 ring-primary/20" : "border-surface-border hover:border-primary/30"}`}
+          <Kpi
+            key={item.key}
+            label={item.label}
+            value={fmtNum(item.value)}
+            hint={item.hint}
             onClick={() => {
               setResult(item.key);
               setPage(1);
             }}
-          >
-            <div className="text-caption text-muted-foreground">{item.label}</div>
-            <div className="mt-1 text-kpi font-semibold tabular-nums">{item.value}</div>
-            <div className="mt-0.5 text-caption text-faint-foreground">{item.hint}</div>
-          </button>
-        ))}
-      </div>
-
-      <Card>
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <AuditRangeMenu
-            value={range}
-            onChange={(value) => {
-              setRange(value);
-              setPage(1);
-            }}
+            active={result === item.key}
           />
+        ))}
+      </KpiStrip>
+      <TableCard
+        title={<Heading>操作日志</Heading>}
+        extra={<span className="text-caption text-muted-foreground">共 {fmtNum(data?.total ?? 0)} 条</span>}
+        toolbar={
           <SearchBox
             value={query}
             onChange={(value) => {
@@ -322,42 +262,46 @@ export function AuditPage({ tick = 0 }: { tick?: number }) {
               setPage(1);
             }}
             placeholder="搜索操作人 / 对象 / 请求编号"
-          />
-          <select
-            aria-label="操作类型"
-            className="h-7 rounded-md border border-surface-border bg-card px-2 text-caption"
-            value={action}
-            onChange={(event) => {
-              setAction(event.target.value);
-              setPage(1);
-            }}
           >
-            <option value="all">操作类型：全部</option>
-            {(data?.actions ?? []).map((item) => (
-              <option key={item.code} value={item.code}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="操作结果"
-            className="h-7 rounded-md border border-surface-border bg-card px-2 text-caption"
-            value={result}
-            onChange={(event) => {
-              setResult(event.target.value as "all" | AuditResult);
-              setPage(1);
-            }}
-          >
-            <option value="all">结果：全部</option>
-            <option value="success">成功</option>
-            <option value="failed">失败</option>
-            <option value="denied">拒绝</option>
-            <option value="pending">处理中</option>
-          </select>
-          <span className="ml-auto text-caption text-muted-foreground">
-            当前页 {rows.length} 条 · 共 {fmtNum(data?.total ?? 0)} 条
-          </span>
-        </div>
+              <SearchSelect
+                ariaLabel="操作类型"
+                value={action}
+                valueLabel={actionLabel}
+                searchPlaceholder="搜索操作类型"
+                emptyText="没有匹配的操作类型"
+                pinnedOptions={[{ value: "all", label: "全部操作类型" }]}
+                options={actionOptions}
+                onChange={(value) => {
+                  setAction(value);
+                  setPage(1);
+                }}
+              />
+              <div className="flex items-center gap-2">
+                <span className="text-caption text-muted-foreground">结果</span>
+                <Seg<"all" | AuditResult>
+                  value={result}
+                  options={AUDIT_RESULT_OPTIONS}
+                  onChange={(value) => {
+                    setResult(value);
+                    setPage(1);
+                  }}
+                />
+              </div>
+              {/* 时间范围只有 4 个固定选项，用普通下拉（不带搜索框），并放在筛选组最后。 */}
+              <SearchSelect
+                ariaLabel="时间范围"
+                value={range}
+                valueLabel={rangeLabel}
+                valueIcon={<Calendar className="size-3.5 text-muted-foreground" />}
+                options={AUDIT_RANGE_OPTIONS.map(([value, label]) => ({ value, label }))}
+                onChange={(value) => {
+                  setRange(value as RangeKey);
+                  setPage(1);
+                }}
+              />
+          </SearchBox>
+        }
+      >
         <PagedTable
           rows={rows}
           cols={cols}
@@ -401,7 +345,7 @@ export function AuditPage({ tick = 0 }: { tick?: number }) {
             </div>
           )}
         />
-      </Card>
+      </TableCard>
     </div>
   );
 }

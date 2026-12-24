@@ -56,7 +56,7 @@ export function ShareLegend({
       {segments.map((s, i) => (
         <li key={s.key} className="flex items-center justify-between gap-3 text-caption">
           <span className="inline-flex min-w-0 items-center gap-1.5">
-            <span className="size-2.5 shrink-0 rounded-sm" style={{ background: s.color }} aria-hidden="true" />
+            <span className="size-2 shrink-0 rounded-sm" style={{ background: s.color }} aria-hidden="true" />
             <span className="truncate" title={s.label}>
               {s.label}
             </span>

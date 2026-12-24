@@ -48,7 +48,7 @@ export function Modal({
     <Dialog.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40" />
-        <Dialog.Content className={`fixed top-1/2 left-1/2 z-50 flex max-h-[85vh] w-[calc(100%-2rem)] ${wide ? "max-w-4xl" : "max-w-xl"} -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-surface-border bg-card shadow-[var(--floating-shadow)] focus:outline-none`}>
+        <Dialog.Content className={`fixed top-1/2 left-1/2 z-50 flex max-h-[85vh] w-[calc(100%-2rem)] ${wide ? "max-w-4xl" : "max-w-xl"} -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-surface-border bg-card shadow-[var(--floating-shadow)] focus:outline-none`}>
           <header className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
             <div>
               <Dialog.Title className="text-title-sm font-semibold">{title}</Dialog.Title>

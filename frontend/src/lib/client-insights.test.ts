@@ -41,13 +41,13 @@ describe("客户端版本治理口径", () => {
     expect(clientVersionStatusLabel(versionRow({ status: "latest" }))).toBe("最新");
     expect(clientVersionStatusLabel(versionRow({ status: "outdated" }))).toBe("旧版本");
     expect(clientVersionStatusLabel(versionRow({ status: "unknown", version: "(未知)" }))).toBe("未知版本");
-    expect(clientVersionStatusLabel(versionRow({ status: "unknown", version: "dev" }))).toBe("无法比较");
+    expect(clientVersionStatusLabel(versionRow({ status: "unknown", version: "dev" }))).toBe("无法判断");
     expect(clientVersionStatusTone("latest")).toBe("ok");
     expect(clientVersionStatusTone("outdated")).toBe("warn");
     expect(clientVersionStatusTone("unknown")).toBe("muted");
   });
 
-  it("治理摘要：旧版本客户端实例数、涉及人数与无法比较数量", () => {
+  it("治理摘要：旧版本客户端实例数、涉及人数与无法判断数量", () => {
     const rows = [
       versionRow({ client_type: "web", version: "0.12.0-custom.0.1.4", users: 4, status: "latest" }),
       versionRow({ client_type: "web", version: "0.12.0-custom.0.1.0", users: 2, status: "outdated" }),

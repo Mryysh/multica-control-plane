@@ -1,53 +1,79 @@
-# 设计语言 v0（Control Plane）
+# 设计语言（Control Plane）
 
-本文件是控制台前端的唯一设计规范；实现以 `frontend/src/styles/tokens.css` 与 `frontend/src/components/` 为准。改界面前先读这一页，改规则先改 ADR/本文件。
+本文件是控制台前端的唯一设计规范；实现以 `frontend/src/styles/tokens.css` 与 `frontend/src/components/` 为准。改界面前先读这一页，改规则先改本文件。
 
 ## 原则
 
 1. **单一来源**：颜色、字号、圆角、间距、阴影只来自 `tokens.css`；组件里不写裸色值（`#fff`、`oklch(...)`）。
 2. **数据视图口径优先**：指标名称、单位、精度、空值写法与 Multica 官方一致；数据 / 统计页的图表形态以 Multica 为母版。
-3. **治理页面同一语言**：Audit / Prices / 访问名单等自建页共用控制台壳层、排版、表格、按钮、卡片、表单与弹窗；不再按页各抄一个外部产品。
-4. **克制**：一屏只保留一个主操作（`primary`），其余用描边/幽灵/文字按钮；不加装饰性图标或阴影。
-5. **边界只选一种**：卡片用底色差 + 极浅描边（无阴影）；表格用行线；分区用留白，不混用。
+3. **同一套治理页面语言**：总览、统计、运行、治理、运行监控共用控制台壳层、排版、表格、按钮、卡片、表单与弹窗。
+4. **先分析、后明细**：全站只有一条页面骨架，槽位可省略、顺序不可变。
+5. **克制**：一屏只保留一个主操作（`primary`），其余用描边 / 幽灵 / 文字按钮；不加装饰性图标或阴影。
+6. **边界只选一种**：卡片用底色差 + 极浅描边（无阴影）；表格在卡片内用圆角细边框容器承载、内部只用行线；卡片之间靠留白，不混用三种。
 
-## 尺度
+## 页面骨架（五槽）
 
-- **字号**：使用 token class：`text-micro`(11) / `text-caption`(12) / `text-label`(13) / `text-body`(14) / `text-title-sm`(16) / `text-title`(20) / `text-kpi`(20)；不写任意值 `text-[Npx]`。
-- **间距**：4px 基准（`1=4 / 2=8 / 3=12 / 4=16 / 6=24`）；页面内容区 `px-6 py-6`，卡片内边距 `p-5 ~ p-6`，并排卡片 `items-start`。
-- **圆角**（按用途固定）：`rounded-md` 控件 / `rounded-lg` 浮层与提示条 / `rounded-2xl` 卡片 / `rounded-full` 胶囊。
-- **高度**：按钮 `sm h-6` / `md h-7`；表格行不设固定高度，`Cell` 被裁自动悬停提示。
+1. **页签**（可选）：内容区首行，统一用 `components/tabs.tsx` 的 `Tabs`（如统计页的用量 / 错误）。
+2. **告警条**（可选）：异常型告警放 KPI 前；口径说明类 `Note` 放 KPI 后，每页最多 1 条，同一口径不重复。
+3. **KPI 带**（可选）：每页最多 1 条页面级 `KpiStrip`（3–5 格，统一用 `Kpi` / `KpiStrip`）。KPI 标签纯文字不挂图标；标准控件统一 32px 高（`h-8`，13px 字号）。
+4. **分析区**（可选）：所有图表 / 分布 / 趋势都在主表之前；1 张卡或一行 ≤2 张卡，有主表时分析区总高目标 ≤520px。卡内可用 `Seg` 切换视图；禁止在分析卡内嵌 `PagedTable`。
+5. **主表卡**（可选）：必须有标题；工具栏（`SearchBox` + 筛选 + 清空 / 主操作）固定在卡内标题下方；表格统一复用 `PagedTable`。主表之后只放次级明细，不再出现图表。
 
-## 颜色角色
+- 同一行的多张卡片必须等高：卡片行用网格默认拉伸，不加 `items-start` / `self-start`。
+- 同一页多个时间口径必须显式标注；页头时间按钮统一「近 N 天」文案。
+- 筛选顺序统一为「关键词搜索 → 条件筛选 → 时间范围（最后）」。
+- 工具条默认把搜索框与筛选项放在同一行：筛选项作为 `SearchBox` 的 `children` 同排渲染，计数放在同行最右侧，`flex-wrap` 放不下时自动换行；搜索框在任何容器固定 `max-w-sm`，占位文案用「 / 」分隔。
+- 互斥且选项 ≤5 项用 `Seg`；选项多或长列表用 `SearchSelect`（选项总数 ≤8 且未显式 `searchable` 时只做普通下拉，不显示搜索框），仍支持方向键 / 回车 / Esc；原生 `<select>` 只用于弹窗表单。
+- 跳转入口要有按钮形状：跨页 / 查看明细统一用 `Button`。主操作 `primary` 为实心反相按钮，次操作 `outline` 为描边按钮，`ghost` 用于图标与低强调动作；卡片标题行、提示条、弹窗底部、分页栏用 `size="md"`（h-8），表格行内操作 `size="sm"`（h-6）。
+- 口径说明用 `Note`，纯补充说明用 `text-caption text-muted-foreground`；成功 / 失败反馈用 `Note`，整页失败用 `ErrorState`。
 
-- 语义色：`success` / `warning` / `destructive` / `info`（状态必须色 + 文字双编码）；不得用语义色做装饰。
-- 图表有序色阶：`chart-1..5`（单一蓝色相明度阶梯）；无序类别：`dv-cat-1..10`（色相区分，按序取用）；「其他」桶用 `dv-cat-other`。
-- 文字只有两档可读色：`--foreground` 与 `--muted-foreground`；`--faint-foreground` 仅用于非文字符号。
-- 禁止 Tailwind 固定调色板（`text-gray-500`、`bg-white` 等）与内联颜色。
+## 尺度与颜色
+
+- **圆角五档**：控件 `rounded-md`（6px）/ 浮层与提示 `rounded-lg`（8px）/ 内侧表格容器 `rounded-xl`（12px）/ 卡片与 Modal `rounded-2xl`（16px）/ 胶囊 `rounded-full`；装饰小方块可用 `rounded-sm`。
+- **字号**：只用 token class（`text-micro` / `text-caption` / `text-label` / `text-body` / `text-title-sm` / `text-title` / `text-kpi`）；不写任意值。关键数值与标题用 `font-semibold`（600）。
+- **表格**：按分页条数完整展开，不做容器内纵向滚动（只允许横向 `overflow-x-auto`）；表头浅灰底、不吸顶、无斑马纹、只用 1px 行线；表头 13px / 500，单元格 14px / `px-4 py-3.5`；数字列右对齐；空值显示 `-`；表头口径说明用 `CircleHelp` 问号图标；行操作列必须有「操作」标题，菜单用 portal 挂到 body 并在视口内翻转。
+- **排序**：不设「排序指标」选择器；表头点击切换升降序（`PagedTable` 的 `initialSort` / `onSortChange`），默认排序与箭头一致。
+- **摘要卡**（总览任务进度 / 运行时）：统一 `SummaryHero`（双大号数字）→ `SummaryBar`（占比条）→ `SummaryLegend`（图例 + 口径）→ `SummaryTiles`（3 格或 4 格浅灰内嵌指标）。
+- **语义色**：状态用 `success` / `warning-strong` / `destructive` / `info`（必须色 + 文字双编码）；浅色 `--warning` 只用于填充 / 描边 / 图标，文字用 `--warning-strong`。
+- **图表色**：有序量用 `chart-1..5` 单一蓝色相明度阶梯；无序堆叠图（3–6 段）用 `dv-cat-1..10` 定性色板；「其他」用 `dv-cat-other`；不得用 alpha 制造更弱文字色。
+- **部署类型**：`local` 本地 / `cloud_service` 云服务 / `cloud` 云端；总览运行时摘要只展示本地 / 云服务 / 缓存命中三格。
 
 ## 组件清单（只保留一套）
 
 | 类别 | 组件 |
 | --- | --- |
 | 页壳与标题 | `App` 壳层、`page-props`、页面标题行（标题 + 数据截至 + 时间范围 / 刷新） |
-| 布局 | `Card`、`KpiStrip` / `Kpi`、`Note`、`ErrorState`、`EmptyState`、`LoadingBar`、`Skeleton` |
-| 控件 | `Button` / `btnClass`、`SearchBox`、`Seg`、`Tabs`、`Pager`、`ReportFilterControls` |
-| 数据展示 | `PagedTable` / `Cell`、`StatusPill` / `StatusBadge`、`Sub`、`Collapsible`、`ShareBar` |
+| 布局 | `Card`、`KpiStrip` / `Kpi`、`Note`、`ErrorState`、`EmptyState`、`LoadingBar`、`Skeleton`、`Tabs` |
+| 控件 | `Button` / `btnClass`、`SearchBox`、`SearchSelect`、`Seg`、`Pager`、`ReportFilterControls` |
+| 数据展示 | `PagedTable` / `Cell`、`StatusPill` / `StatusBadge`、`Sub`、`Collapsible`、`ShareBar`、`ToolbarRow` / `TableCard`、`FailureBreakdown` |
+| 摘要与卡片 | `SummaryHero` / `SummaryBar` / `SummaryLegend` / `SummaryTiles` / `SummaryTile`、`MiniMetric`、`RuntimeAnalysisCard` |
 | 浮层 | `Modal`（Radix Dialog：焦点陷阱、Esc、遮罩关闭）、`CommandPalette` |
 | 表单 | `Field`、`Heading`、原生输入 + `form-*` 样式 |
 | 图表 | `recharts` + `chart-style.ts` 常量（网格、轴、tooltip、柱圆角） |
 
 规则：新增页面先找已有组件；不得在页面里重写按钮、表格、弹窗或 badge。确需新组件时放在 `frontend/src/components/` 并在本表登记。
 
-## 三个页面模板
+## 页面模板
 
-1. **Overview**（总览）：页面标题行（标题 + 数据截至 + 时间范围/自动刷新/刷新）→ `KpiStrip` 指标带 → 趋势图 / 构成图 → 排行榜或明细表。
-2. **List / Table**（列表页：工作区、模块、成员、智能体、运行时、客户端、运行记录、价目、审计、运行监控）：页头工具条（搜索 / 筛选 / 导出）→ `Card` 内 `PagedTable`（表头浅灰、行线、数字右对齐、合计行）→ 分页。
-3. **Detail / Form**（详情与轻量表单：详情弹窗、模型价目、访问名单）：左/上信息与表单 → 主次按钮；写操作必须有反馈（成功 / 失败提示条）与审计。
+1. **总览**：页头 → KPI 带 → 并排摘要卡（任务进度 / 运行时，使用 `Summary*` 母版）→ 排行榜 / 明细表。
+2. **统计分析 / 列表页**：页签（可选）→ 页头筛选（模块 / 归属 → 时间范围）→ KPI → 分析卡（分布 / 趋势，在表前）→ 主表卡（工具栏 + `PagedTable`）→ 次级明细。
+3. **运行监控**：KPI → 实例 / 队列 / 数据新鲜度状态卡 → 失败运行分类表。
+4. **治理页**：模型价目与操作日志使用统一主表卡与工具栏；写操作必须有成功 / 失败 `Note` 反馈与审计。
+
+## 2026-12-24 同步要点（v0.13.1 一致性优化）
+
+- 总览摘要卡统一母版；运行时摘要去掉「云端」格，只留本地 / 云服务 / 缓存命中。
+- 客户端页移除「活跃客户端 / 客户端安装」指标（按 `install_id` 去重，口径噪声大；接口字段保留，页面不再展示）。
+- 版本分布迁至运行时页的「版本与运行分布」卡（守护进程版本 / 工具版本 / 运行时分布用 Seg 切换）；版本摘要用通用版本口径（最新版本 / 其他版本 / 自定义·未上报），不再做内部定制版本线优先。
+- 用量页与总览排行榜取消排序指标选择器，改为表头点击升降序。
+- 搜索与筛选合并到同一行；操作日志、客户端、智能体、运行时、统计、模块统一；操作日志默认分页与其他列表统一为 10 条/页。
+- 表格按分页条数完整展开、圆角统一五档、操作列规范、问号口径图标、长表格菜单不溢出。
+- 界面文案以直白为主：运行监控/运行记录等说明去行话（如「检测」替换「探测」、「排队」替换「滞留」、「最近上报」替换「运行时心跳」）。
 
 ## 验收与约束
 
 - `make ci` 必须通过：ESLint、`tsc --noEmit`、Vitest（含组件测试）。
-- 每个页面标注所用模板（见 PR 模板）；新增页面需附带桌面与窄屏截图（demo 数据）。
+- 新增页面需附带桌面与窄屏截图（demo 数据）。
 - 禁止在页面出现 Tailwind 调色板颜色、裸 hex、任意字号；特殊数值必须写入本文件说明理由。
 - 交互文案：不写实现细节（不暴露内部字段名、错误码）；空态给下一步，不写空泛「暂无数据」。
 - 状态与口径提示放在列头 ⓘ 或 `Note` 提示条，不在页面堆说明文字。

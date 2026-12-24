@@ -25,7 +25,9 @@ type ClientUsageReport struct {
 }
 
 type ClientUsageTotals struct {
-	ActiveUsers    int64 `json:"active_users"`
+	ActiveUsers int64 `json:"active_users"`
+	// ActiveInstalls 是窗口内活跃的不同客户端安装数（按 install_id 去重）：
+	// 同一浏览器或桌面端安装各计 1 个，同一人可有多个。
 	ActiveInstalls int64 `json:"active_installs"`
 	WebUsers       int64 `json:"web_users"`
 	DesktopUsers   int64 `json:"desktop_users"`
@@ -46,7 +48,8 @@ type ClientUsageDay struct {
 	WebOnly     int64 `json:"web_only"`
 	Both        int64 `json:"both"`
 	DesktopOnly int64 `json:"desktop_only"`
-	Installs    int64 `json:"installs"`
+	// Installs 是当天活跃的不同客户端安装数（按 install_id 去重）。
+	Installs int64 `json:"installs"`
 }
 
 type ClientUsageBreakdown struct {
@@ -67,11 +70,12 @@ type ClientVersionRow struct {
 }
 
 type ClientUserRow struct {
-	UserID          string     `json:"user_id"`
-	Name            string     `json:"name"`
-	Email           string     `json:"email,omitempty"`
-	OAAccount       string     `json:"oa_account,omitempty"`
-	ActiveDays      int64      `json:"active_days"`
+	UserID     string `json:"user_id"`
+	Name       string `json:"name"`
+	Email      string `json:"email,omitempty"`
+	OAAccount  string `json:"oa_account,omitempty"`
+	ActiveDays int64  `json:"active_days"`
+	// Installs 是窗口内活跃的不同客户端安装数（按 install_id 去重）。
 	Installs        int64      `json:"installs"`
 	WebDays         int64      `json:"web_days"`
 	DesktopDays     int64      `json:"desktop_days"`

@@ -30,6 +30,7 @@ import { CommandPalette, type CommandItem } from "./components/command-palette";
 import { Button, btnClass } from "./components/button";
 import { Skeleton, TIME_RANGES } from "./components/ui";
 import { ReportFilterControls } from "./components/report-filters";
+import { Tabs } from "./components/tabs";
 import { UserMenu, type ThemeMode } from "./components/user-menu";
 import { LoginPage } from "./pages/login";
 import { lazy, Suspense } from "react";
@@ -433,8 +434,14 @@ export function App() {
     const params = new URLSearchParams(location.search);
     params.set("p", "stats");
     params.set("days", String(days));
-    if (tab === "errors") params.set("tab", "errors");
-    else params.delete("tab");
+    if (tab === "errors") {
+      params.set("tab", "errors");
+      // 错误页不消费搜索词，避免复制链接带上无意义参数。
+      params.delete("q");
+      setQuery("");
+    } else {
+      params.delete("tab");
+    }
     history.pushState({}, "", "/?" + params.toString());
     setReload((prev) => ({ ...prev, bustTick: -1 }));
   }
@@ -569,9 +576,9 @@ export function App() {
         key={item.page}
         type="button"
         aria-current={active ? "page" : undefined}
-        className={`inline-flex w-full items-center gap-2 rounded-md py-[5px] text-left text-body ${
-          nested ? "pl-8 pr-3" : "px-3"
-        } ${active ? "bg-sidebar-accent font-medium text-foreground" : "font-normal text-foreground hover:bg-sidebar-accent/60"}`}
+        className={`inline-flex h-8 w-full items-center gap-2 rounded-lg text-left text-body transition-colors ${
+          nested ? "pr-3 pl-8" : "px-3"
+        } ${active ? "bg-sidebar-accent font-medium text-foreground" : "font-normal text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground"}`}
         onClick={() => goto(item.page)}
       >
         {Icon ? (
@@ -601,7 +608,7 @@ export function App() {
             />
           </svg>
           <span className="truncate text-title-sm font-semibold">Multica</span>
-          <span className="hidden truncate text-caption text-muted-foreground sm:inline">管理后台</span>
+          <span className="hidden truncate text-caption text-muted-foreground sm:inline">Control Plane</span>
         </div>
       </header>
       <div className="flex min-h-0 flex-1">
@@ -622,7 +629,7 @@ export function App() {
             return (
               <details key={group.id} open={openGroups.includes(group.id)} className="group">
                 <summary
-                  className="flex cursor-pointer list-none items-center gap-2 rounded-md px-3 py-[5px] text-body font-normal text-foreground hover:bg-sidebar-accent/60 [&::-webkit-details-marker]:hidden"
+                  className="flex h-8 cursor-pointer list-none items-center gap-2 rounded-lg px-3 text-body font-normal text-foreground transition-colors hover:bg-sidebar-accent/60 [&::-webkit-details-marker]:hidden"
                   onClick={(event) => {
                     event.preventDefault();
                     setOpenGroups((prev) => (prev.includes(group.id) ? prev.filter((id) => id !== group.id) : [...prev, group.id]));
@@ -647,33 +654,7 @@ export function App() {
           <Suspense fallback={<Skeleton cards={4} />}>
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-3">
-                <h1 className="text-title font-semibold">{title}</h1>
-                {page === "stats" ? (
-                  <div role="tablist" aria-label="统计视图" className="flex items-center gap-4">
-                    {([["usage", "用量"], ["errors", "错误"]] as Array<[StatsTab, string]>).map(([key, label]) => {
-                      const active = statsTab === key;
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          role="tab"
-                          aria-selected={active}
-                          className={
-                            "relative pb-0.5 text-label font-medium transition-colors " +
-                            (active
-                              ? "text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full after:bg-foreground"
-                              : "text-muted-foreground hover:text-foreground")
-                          }
-                          onClick={() => changeStatsTab(key)}
-                        >
-                          {label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : null}
-              </div>
+              <h1 className="text-title font-semibold">{title}</h1>
               {desc || (showStatsTime && dataAt) ? (
                 <p className="mt-1 text-label text-muted-foreground">
                   {desc ? <span>{desc}</span> : null}
@@ -687,6 +668,24 @@ export function App() {
               ) : null}
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {/* 筛选顺序统一为「条件筛选 → 时间范围（最后）」：统计页的模块/归属在前，时间范围在后。 */}
+              {showReportFilter ? (
+                <>
+                  <ReportFilterControls
+                    options={reportFilterOptions}
+                    projectId={projectId}
+                    squadId={squadId}
+                    onProjectChange={(value) => changeReportFilter("project_id", value)}
+                    onSquadChange={(value) => changeReportFilter("squad_id", value)}
+                  />
+                  {projectId || squadId ? (
+                    <Button variant="ghost" size="md" onClick={clearReportFilters} aria-label="清除模块和归属筛选" title="清除模块和归属筛选">
+                      <X className="size-3.5" />
+                      清除筛选
+                    </Button>
+                  ) : null}
+                </>
+              ) : null}
               {showStatsTime ? (
                 <div className="relative">
                   <Button variant="outline" size="md" aria-expanded={rangeOpen} aria-haspopup="listbox" onClick={() => setRangeOpen(!rangeOpen)}>
@@ -724,25 +723,8 @@ export function App() {
                   ) : null}
                 </div>
               ) : null}
-              {showReportFilter ? (
-                <>
-                  <ReportFilterControls
-                    options={reportFilterOptions}
-                    projectId={projectId}
-                    squadId={squadId}
-                    onProjectChange={(value) => changeReportFilter("project_id", value)}
-                    onSquadChange={(value) => changeReportFilter("squad_id", value)}
-                  />
-                  {projectId || squadId ? (
-                    <Button variant="ghost" size="md" onClick={clearReportFilters} aria-label="清除模块和归属筛选" title="清除模块和归属筛选">
-                      <X className="size-3.5" />
-                      清除筛选
-                    </Button>
-                  ) : null}
-                </>
-              ) : null}
               {showStatsTime ? (
-                <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 text-label text-muted-foreground hover:bg-muted">
+                <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-label text-muted-foreground hover:bg-muted">
                   <input
                     type="checkbox"
                     checked={autoRefresh}
@@ -775,11 +757,23 @@ export function App() {
           {page === "clients" ? (
             <ClientsPage days={days} reload={tick} noCache={noCache} onNavigate={goto} query={query} onQuery={changeQuery} />
           ) : null}
-          {page === "stats" && statsTab === "usage" ? (
-            <UsagePage days={days} reload={tick} noCache={noCache} query={query} onQuery={changeQuery} onNavigate={goto} projectId={projectId} squadId={squadId} squadName={(reportFilterOptions?.squads || []).find((s) => s.id === squadId)?.name || ""} />
-          ) : null}
-          {page === "stats" && statsTab === "errors" ? (
-            <ErrorsPage days={days} reload={tick} noCache={noCache} onNavigate={goto} projectId={projectId} squadId={squadId} />
+          {page === "stats" ? (
+            <div className="space-y-4">
+              <Tabs
+                label="统计视图"
+                value={statsTab}
+                options={[
+                  ["usage", "用量"],
+                  ["errors", "错误"],
+                ]}
+                onChange={changeStatsTab}
+              />
+              {statsTab === "usage" ? (
+                <UsagePage days={days} reload={tick} noCache={noCache} query={query} onQuery={changeQuery} onNavigate={goto} projectId={projectId} squadId={squadId} squadName={(reportFilterOptions?.squads || []).find((s) => s.id === squadId)?.name || ""} />
+              ) : (
+                <ErrorsPage days={days} reload={tick} noCache={noCache} onNavigate={goto} projectId={projectId} squadId={squadId} />
+              )}
+            </div>
           ) : null}
           {page === "runs" ? (
             <RunsPage days={days} reload={tick} noCache={noCache} onNavigate={goto} query={query} onQuery={changeQuery} />

@@ -141,21 +141,21 @@ describe("数据落后时长", () => {
   });
 });
 
-describe("缺价目提示", () => {
+describe("未维护价格提示", () => {
   const report = (unmapped: { key: string; tokens: number; ignored?: boolean }[], total: number) =>
     ({ unmapped_models: unmapped, totals: { total_tokens: total } }) as unknown as UsageReport;
 
-  it("没有缺价目时不给提示", () => {
+  it("模型都有价格时不给提示", () => {
     expect(unpricedLabel(report([], 1_000))).toBe("");
   });
 
-  it("带个数、未计价 Token 与占窗口比例", () => {
+  it("带个数、未计入费用的 Token 与占窗口比例", () => {
     const u = report([{ key: "a/x", tokens: 600_000_000 }, { key: "b/y", tokens: 276_000_000 }], 10_000_000_000);
-    expect(unpricedLabel(u)).toBe("2 个模型尚未维护价目 · 876.0M Token 未计价（8.8%）");
+    expect(unpricedLabel(u)).toBe("2 个模型没有维护价格 · 876.0M Token 未计入费用（8.8%）");
   });
 
   it("窗口总量为 0 时不写占比", () => {
-    expect(unpricedLabel(report([{ key: "a/x", tokens: 1_000 }], 0))).toBe("1 个模型尚未维护价目 · 1.0K Token 未计价");
+    expect(unpricedLabel(report([{ key: "a/x", tokens: 1_000 }], 0))).toBe("1 个模型没有维护价格 · 1.0K Token 未计入费用");
   });
 
   it("已标记不计价的模型不计入提醒", () => {
@@ -166,7 +166,7 @@ describe("缺价目提示", () => {
       ],
       10_000_000_000,
     );
-    expect(unpricedLabel(u)).toBe("1 个模型尚未维护价目 · 600.0M Token 未计价（6%）");
+    expect(unpricedLabel(u)).toBe("1 个模型没有维护价格 · 600.0M Token 未计入费用（6%）");
   });
 
   it("全部标记不计价后不再提示", () => {

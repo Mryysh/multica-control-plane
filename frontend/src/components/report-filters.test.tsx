@@ -45,7 +45,7 @@ describe("统计页筛选下拉", () => {
     expect(screen.getByText("没有匹配的模块")).toBeTruthy();
   });
 
-  it("归属下拉支持搜索 Squad、回车选择、Escape 关闭，并显示归档与说明", () => {
+  it("归属下拉支持搜索小队、回车选择、Escape 关闭，并显示归档与说明", () => {
     const onSquadChange = vi.fn();
     render(
       <ReportFilterControls
@@ -57,9 +57,9 @@ describe("统计页筛选下拉", () => {
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: "按归属筛选" }));
-    expect(screen.getByRole("option", { name: /仅独立智能体/ }).textContent).toContain("未归属 Squad 的运行");
-    expect(screen.getByText("Squad")).toBeTruthy();
-    const input = screen.getByLabelText("搜索 Squad 或工作区");
+    expect(screen.getByRole("option", { name: /仅独立智能体/ }).textContent).toContain("没有归属小队的运行");
+    expect(screen.getByText("小队")).toBeTruthy();
+    const input = screen.getByLabelText("搜索小队或工作区");
     fireEvent.change(input, { target: { value: "工作区乙" } });
     expect(screen.getByRole("option", { name: /Beta Squad/ }).textContent).toContain("已归档");
     expect(screen.getByRole("option", { name: /全部归属/ })).toBeTruthy();
@@ -67,7 +67,7 @@ describe("统计页筛选下拉", () => {
     expect(onSquadChange).toHaveBeenCalledWith("20000000-0000-0000-0000-000000000002");
 
     fireEvent.click(screen.getByRole("button", { name: "按归属筛选" }));
-    fireEvent.keyDown(screen.getByLabelText("搜索 Squad 或工作区"), { key: "Escape" });
+    fireEvent.keyDown(screen.getByLabelText("搜索小队或工作区"), { key: "Escape" });
     expect(screen.queryByRole("listbox", { name: "按归属筛选" })).toBeNull();
   });
 
@@ -105,7 +105,7 @@ describe("统计页筛选下拉", () => {
     expect(screen.getByRole("option", { name: /Alpha Squad/ })).toBeTruthy();
     expect(screen.queryByRole("option", { name: /Beta Squad/ })).toBeNull();
     expect(screen.getByRole("option", { name: /仅独立智能体/ })).toBeTruthy();
-    fireEvent.keyDown(screen.getByLabelText("搜索 Squad 或工作区"), { key: "Escape" });
+    fireEvent.keyDown(screen.getByLabelText("搜索小队或工作区"), { key: "Escape" });
 
     rerender(<ReportFilterControls {...common} projectId="" squadId="__standalone__" />);
     fireEvent.click(screen.getByRole("button", { name: "按模块筛选" }));

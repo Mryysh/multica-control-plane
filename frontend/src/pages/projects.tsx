@@ -5,9 +5,11 @@ import { fmtNum, fmtTime } from "../lib/format";
 import type { ProjectRow } from "../lib/types";
 import { useLoad } from "../lib/useLoad";
 import { Pill, StatusPill, type StatusTone } from "../components/blocks";
+import { Heading } from "../components/field";
 import { ProjectProgressPanel } from "../components/project-progress";
+import { TableCard } from "../components/section";
 import { PagedTable, type Col } from "../components/table";
-import { Card, SearchBox, LoadingBar, Skeleton, ErrorState } from "../components/ui";
+import { SearchBox, LoadingBar, Skeleton, ErrorState } from "../components/ui";
 import type { PageProps, SearchProps } from "./page-props";
 
 // 模块状态的中文名对齐 Multica projects.json。
@@ -59,18 +61,18 @@ export function ProjectsPage({ days, reload, noCache, onNavigate, query, onQuery
     return !s || [p.title, p.workspace, p.status, statusLabel(p.status)].join(" ").toLowerCase().includes(s);
   });
   const cols: Col<ProjectRow>[] = [
-    { key: "title", label: "模块", width: "18%", cell: (p) => p.title },
-    { key: "workspace", label: "工作区", width: "12%", cell: (p) => p.workspace },
+    { key: "title", label: "模块", width: "12.3%", cell: (p) => p.title },
+    { key: "workspace", label: "工作区", width: "12.7%", cell: (p) => p.workspace },
     {
       key: "status",
       label: "状态",
-      width: "10%",
+      width: "10.1%",
       cell: (p) => <StatusPill tone={STATUS_TONE[p.status] || "muted"}>{statusLabel(p.status)}</StatusPill>,
     },
     {
       key: "percent",
       label: "完成度",
-      width: "16%",
+      width: "16.5%",
       sort: (p) => p.percent,
       // 口径与 multica 官方进度一致：已取消不进分母（scope），所以这里显示 completed/scope。
       cell: (p) => (
@@ -98,17 +100,28 @@ export function ProjectsPage({ days, reload, noCache, onNavigate, query, onQuery
         );
       },
     },
-    { key: "updated_at", label: "更新时间", width: "14%", sort: (p) => p.updated_at, cell: (p) => fmtTime(p.updated_at) },
-    { key: "active", label: "活跃", width: "9%",  cell: (p) => <Pill on={p.active} /> },
+    { key: "updated_at", label: "更新时间", width: "18%", sort: (p) => p.updated_at, cell: (p) => fmtTime(p.updated_at) },
+    { key: "active", label: "活跃", width: "9.4%",  cell: (p) => <Pill on={p.active} /> },
   ];
   if (error) return <ErrorState message={error} onRetry={retry} />;
   if (!data) return <Skeleton />;
   return (
     <div className="space-y-4">
       <LoadingBar active={loading} />
-      <SearchBox value={q} onChange={onQuery} placeholder="搜索模块 / 工作区 / 状态" total={items.length} shown={filtered.length} />
-      <StatusLine rows={items} />
-      <Card>
+      <TableCard
+        title={<Heading>模块列表</Heading>}
+        toolbar={
+          <SearchBox
+            value={q}
+            onChange={onQuery}
+            placeholder="搜索模块 / 工作区 / 状态"
+            total={items.length}
+            shown={filtered.length}
+          >
+            <StatusLine rows={items} />
+          </SearchBox>
+        }
+      >
         <PagedTable
           rows={filtered}
           cols={cols}
@@ -119,7 +132,7 @@ export function ProjectsPage({ days, reload, noCache, onNavigate, query, onQuery
           csv={(p) => [p.title, p.workspace, statusLabel(p.status), p.completed, p.scope, p.percent, p.issue_count, p.start_date, p.due_date, p.updated_at, p.active ? "活跃" : "静默"]}
           csvHeaders={["模块", "工作区", "状态", "已完成", "计入进度", "完成度%", "任务总数", "开始日期", "截止日期", "更新时间", "活跃"]}
         />
-      </Card>
+      </TableCard>
     </div>
   );
 }
@@ -132,9 +145,9 @@ function StatusLine({ rows }: { rows: ProjectRow[] }) {
   return (
     <div className="flex flex-wrap gap-2">
       {items.map(([status, n]) => (
-        <span key={status} className="rounded-full bg-muted px-2 py-0.5 text-caption">
+        <StatusPill key={status} tone="muted">
           {statusLabel(status)} {fmtNum(n)}
-        </span>
+        </StatusPill>
       ))}
     </div>
   );

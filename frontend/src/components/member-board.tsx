@@ -1,13 +1,12 @@
 import { axisTicks } from "./chart-style";
-import { useEffect, useState, type ReactNode } from "react";
-import { AlertTriangle, BarChart3, Bot, CircleCheck, CircleDashed, Flag, ListTodo, Percent } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { getJSON } from "../lib/api";
 import { fmtAxisDate, fmtNum, fmtPct, isoWeekStart } from "../lib/format";
 import type { MemberAgent, MemberBoard, MemberDay, MemberDoneBy } from "../lib/types";
 import { Heading } from "./field";
-import { DEFAULT_PAGE_SIZE, Pager } from "./pager";
-import { Card, ErrorState } from "./ui";
+import { SummaryTile } from "./summary";
+import { Card, ErrorState, Kpi, KpiStrip } from "./ui";
 
 const STATUS_LABEL: Record<string, string> = {
   todo: "待处理",
@@ -79,25 +78,25 @@ export function MemberDash({ id, days }: { id: string; days: number }) {
   const createdSum = daily.reduce((s, d) => s + (d.created || 0), 0);
   const doneSum = daily.reduce((s, d) => s + (d.done || 0), 0);
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
-        <Mini icon={<ListTodo size={16} />} label="本期创建" value={fmtNum(data.total)} />
-        <Mini icon={<CircleCheck size={16} />} label="本期完成" value={fmtNum(data.done)} />
-        <Mini icon={<CircleDashed size={16} />} label="当前未完成" value={fmtNum(data.open)} />
-        <Mini icon={<AlertTriangle size={16} />} label="当前逾期" value={fmtNum(data.overdue)} />
-        <Mini icon={<Percent size={16} />} label="完成 / 新建" value={rate == null ? "—" : fmtPct(rate)} />
-      </div>
-      <div className="grid items-start gap-3 lg:grid-cols-2">
+    <div className="space-y-4">
+      <KpiStrip cols={5}>
+        <Kpi label="范围内创建" value={fmtNum(data.total)} />
+        <Kpi label="范围内完成" value={fmtNum(data.done)} />
+        <Kpi label="当前未完成" value={fmtNum(data.open)} />
+        <Kpi label="当前逾期" value={fmtNum(data.overdue)} />
+        <Kpi label="完成率" value={rate == null ? "—" : fmtPct(rate)} />
+      </KpiStrip>
+      <div className="grid gap-4 lg:grid-cols-2">
         <Card
-          title={<Heading icon={BarChart3}>{weekly ? "完成趋势（按周）" : "完成趋势"}</Heading>}
+          title={<Heading>{weekly ? "完成趋势（按周）" : "完成趋势"}</Heading>}
           extra={<span className="text-caption text-muted-foreground">新建 {fmtNum(createdSum)} · 完成 {fmtNum(doneSum)}</span>}
         >
           <Trend rows={trend} empty={createdSum + doneSum === 0} />
         </Card>
-        <Card title={<Heading icon={CircleCheck}>本期完成</Heading>} extra={<span className="text-caption text-muted-foreground">按执行者拆分</span>}>
+        <Card title={<Heading>范围内完成</Heading>} extra={<span className="text-caption text-muted-foreground">共 {fmtNum(data.done)} 个 · 按执行者拆分</span>}>
           <Split done={data.done} doneBy={data.done_by} />
         </Card>
-        <Card title={<Heading icon={ListTodo}>状态分布</Heading>}>
+        <Card title={<Heading>状态分布</Heading>}>
           <Mix
             rows={(data.by_status || []).map((x) => ({
               key: x.name,
@@ -107,7 +106,7 @@ export function MemberDash({ id, days }: { id: string; days: number }) {
             }))}
           />
         </Card>
-        <Card title={<Heading icon={Flag}>优先级</Heading>} extra={<span className="text-caption text-muted-foreground">本期创建</span>}>
+        <Card title={<Heading>优先级</Heading>} extra={<span className="text-caption text-muted-foreground">范围内创建</span>}>
           <Mix
             rows={(data.by_priority || []).map((x) => ({
               key: x.name,
@@ -118,7 +117,7 @@ export function MemberDash({ id, days }: { id: string; days: number }) {
           />
         </Card>
         <Card
-          title={<Heading icon={Bot}>智能体</Heading>}
+          title={<Heading>智能体</Heading>}
           extra={
             <span className="text-caption text-muted-foreground">
               名下 {fmtNum((data.by_agent || []).filter((a) => a.scope !== "public").length)} 个 · 公共{" "}
@@ -128,28 +127,24 @@ export function MemberDash({ id, days }: { id: string; days: number }) {
         >
           <AgentRuns rows={data.by_agent || []} />
         </Card>
-        <Card title={<Heading icon={AlertTriangle}>逾期与 7 天内到期</Heading>}>
-          <div className="mb-3 flex gap-6 text-label">
-            <span>
-              逾期 <span className="font-semibold tabular-nums">{fmtNum(data.overdue)}</span>
-            </span>
-            <span>
-              7 天内到期 <span className="font-semibold tabular-nums">{fmtNum((data.due_soon || []).length)}</span>
-            </span>
+        <Card title={<Heading>逾期与 7 天内到期</Heading>}>
+          <div className="grid grid-cols-2 gap-2">
+            <SummaryTile label="逾期" value={fmtNum(data.overdue)} />
+            <SummaryTile label="7 天内到期" value={fmtNum((data.due_soon || []).length)} />
           </div>
           {(data.due_soon || []).length ? (
-            <div className="space-y-2 text-label">
+            <ul className="mt-3 divide-y divide-border/70 text-caption">
               {data.due_soon.map((item) => (
-                <div key={item.title + item.due_date} className="flex items-center justify-between gap-3 border-b border-border/70 py-1">
+                <li key={item.title + item.due_date} className="flex items-center justify-between gap-3 py-2">
                   <span className="truncate">{item.title}</span>
-                  <span className="shrink-0 text-caption text-muted-foreground">
+                  <span className="shrink-0 text-muted-foreground">
                     {item.due_date} · {labelOf(STATUS_LABEL, item.status)}
                   </span>
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           ) : (
-            <div className="text-caption text-muted-foreground">没有 7 天内到期的任务</div>
+            <p className="mt-3 text-caption text-muted-foreground">没有 7 天内到期的任务</p>
           )}
         </Card>
       </div>
@@ -174,20 +169,8 @@ function foldWeeks(days: MemberDay[]) {
   return order.map((key) => map.get(key)!);
 }
 
-function Mini({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
-  return (
-    <div className="flex items-center justify-between rounded-lg border border-surface-border bg-card px-3 py-2">
-      <div>
-        <div className="text-micro text-muted-foreground">{label}</div>
-        <div className="text-title-sm font-semibold tabular-nums">{value}</div>
-      </div>
-      <div className="text-muted-foreground">{icon}</div>
-    </div>
-  );
-}
-
 function Trend({ rows, empty }: { rows: { label: string; created: number; done: number }[]; empty: boolean }) {
-  if (empty || !rows.length) return <div className="py-6 text-caption text-muted-foreground">本期没有新建或完成</div>;
+  if (empty || !rows.length) return <div className="py-6 text-caption text-muted-foreground">所选时间范围内没有新建或完成</div>;
   const points = rows.map((r) => ({ ...r, total: (r.created || 0) + (r.done || 0) }));
   return (
     <div>
@@ -237,61 +220,31 @@ function Trend({ rows, empty }: { rows: { label: string; created: number; done: 
 }
 
 function Split({ done, doneBy }: { done: number; doneBy?: MemberDoneBy }) {
-  if (!done) return <div className="py-6 text-caption text-muted-foreground">本期没有完成的任务</div>;
+  if (!done) return <div className="py-6 text-caption text-muted-foreground">所选时间范围内没有完成的任务</div>;
   const by = doneBy || { self: 0, other: 0, unassigned: 0 };
-  // 算不出拆分（老库没有 assignee 列）时不给全 0 的假条形，只留总数。
-  const segments = [
-    { key: "self", label: "本人或名下智能体", count: by.self, color: "var(--chart-1)" },
-    { key: "other", label: "他人", count: by.other, color: "var(--chart-2)" },
-    { key: "unassigned", label: "未指派", count: by.unassigned, color: "var(--chart-3)" },
-  ].filter((s) => s.count > 0);
+  // 与「状态分布 / 优先级 / 智能体」同一套占比条 + 图例行；拆不出来时只给一行说明，不画全 0 假条形。
   return (
-    <div className="flex items-center gap-4">
-      <div className="w-16 shrink-0 text-center">
-        <div className="text-2xl font-semibold tabular-nums">{fmtNum(done)}</div>
-        <div className="text-micro text-muted-foreground">已完成</div>
-      </div>
-      <div className="min-w-0 flex-1">
-        {segments.length ? (
-          <>
-            <div className="flex h-3 overflow-hidden rounded-full bg-muted">
-              {segments.map((seg) => (
-                <div
-                  key={seg.key}
-                  className="h-full"
-                  style={{ width: `${(seg.count / done) * 100}%`, background: seg.color }}
-                />
-              ))}
-            </div>
-            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-caption text-muted-foreground">
-              {segments.map((seg) => (
-                <span key={seg.key} className="inline-flex items-center gap-1.5">
-                  <span className="size-2 rounded-sm" style={{ background: seg.color }} />
-                  {seg.label} <span className="tabular-nums text-foreground">{fmtNum(seg.count)}</span>
-                </span>
-              ))}
-            </div>
-          </>
-        ) : (
-          <p className="text-caption text-muted-foreground">暂无可按执行者统计的任务。</p>
-        )}
-      </div>
-    </div>
+    <Mix
+      rows={[
+        { key: "self", label: "本人或名下智能体", count: by.self, color: "var(--chart-1)" },
+        { key: "other", label: "他人", count: by.other, color: "var(--chart-2)" },
+        { key: "unassigned", label: "未指派", count: by.unassigned, color: "var(--chart-3)" },
+      ]}
+      emptyText="暂无可按执行者统计的任务。"
+    />
   );
 }
 
 function AgentRuns({ rows }: { rows: MemberAgent[] }) {
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [expanded, setExpanded] = useState(false);
   const items = rows.filter((r) => r.count > 0);
-  if (!items.length) return <div className="py-4 text-caption text-muted-foreground">本期没有智能体运行</div>;
-  const pages = Math.max(1, Math.ceil(items.length / pageSize));
-  const cur = Math.min(page, pages);
-  const shown = items.slice((cur - 1) * pageSize, cur * pageSize);
+  if (!items.length) return <div className="py-4 text-caption text-muted-foreground">所选时间范围内没有智能体运行</div>;
+  const LIMIT = 6;
+  const shown = expanded ? items : items.slice(0, LIMIT);
   const total = items.reduce((s, r) => s + r.count, 0) || 1;
   return (
     <div>
-      <div className="flex h-3 overflow-hidden rounded-full bg-muted">
+      <div className="flex h-2 overflow-hidden rounded-full bg-muted">
         {items.map((r, i) => (
           <div
             key={r.id || r.name}
@@ -304,39 +257,49 @@ function AgentRuns({ rows }: { rows: MemberAgent[] }) {
         {shown.map((r) => (
           <div key={r.id || r.name} className="flex items-center justify-between gap-3 text-caption">
             <span className="inline-flex min-w-0 items-center gap-1.5">
-              <span className="size-2.5 shrink-0 rounded-sm" style={{ background: AGENT_COLORS[items.indexOf(r) % AGENT_COLORS.length] }} />
+              <span
+                className="size-2 shrink-0 rounded-sm"
+                style={{ background: AGENT_COLORS[items.indexOf(r) % AGENT_COLORS.length] }}
+              />
               <span className="truncate" title={r.name}>
                 {r.name}
               </span>
-              {r.scope === "public" ? <span className="shrink-0 rounded bg-muted px-1 text-micro">公共</span> : null}
+              {r.scope === "public" ? <span className="shrink-0 rounded-md bg-muted px-1 text-micro">公共</span> : null}
             </span>
-            <span className="shrink-0 tabular-nums text-muted-foreground">
-              {fmtNum(r.count)} · {fmtPct(r.count / total)}
+            <span className="shrink-0 tabular-nums">
+              <span className="text-foreground">{fmtNum(r.count)}</span>
+              <span className="text-muted-foreground"> · {fmtPct(r.count / total)}</span>
             </span>
           </div>
         ))}
       </div>
-      <Pager
-        total={items.length}
-        page={cur}
-        pageSize={pageSize}
-        onPage={setPage}
-        onPageSize={(n) => {
-          setPageSize(n);
-          setPage(1);
-        }}
-      />
+      {items.length > LIMIT ? (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          className="mt-2 inline-flex items-center gap-1 text-caption text-muted-foreground hover:text-foreground"
+          onClick={() => setExpanded((v) => !v)}
+        >
+          {expanded ? `只看前 ${LIMIT} 个` : `展开全部 ${items.length} 个`}
+        </button>
+      ) : null}
     </div>
   );
 }
 
-function Mix({ rows }: { rows: { key: string; label: string; count: number; color: string }[] }) {
+function Mix({
+  rows,
+  emptyText = "暂无数据",
+}: {
+  rows: { key: string; label: string; count: number; color: string }[];
+  emptyText?: string;
+}) {
   const shown = rows.filter((r) => r.count > 0);
-  if (!shown.length) return <div className="py-3 text-caption text-muted-foreground">暂无数据</div>;
+  if (!shown.length) return <div className="py-3 text-caption text-muted-foreground">{emptyText}</div>;
   const total = shown.reduce((s, r) => s + r.count, 0) || 1;
   return (
     <div>
-      <div className="flex h-3 overflow-hidden rounded-full bg-muted">
+      <div className="flex h-2 overflow-hidden rounded-full bg-muted">
         {shown.map((r) => (
           <div key={r.key} title={`${r.label} ${r.count}`} style={{ width: `${(r.count / total) * 100}%`, background: r.color }} />
         ))}
@@ -345,13 +308,14 @@ function Mix({ rows }: { rows: { key: string; label: string; count: number; colo
         {shown.map((r) => (
           <div key={r.key} className="flex items-center justify-between gap-3 text-caption">
             <span className="inline-flex min-w-0 items-center gap-1.5">
-              <span className="size-2.5 shrink-0 rounded-sm" style={{ background: r.color }} />
+              <span className="size-2 shrink-0 rounded-sm" style={{ background: r.color }} />
               <span className="truncate" title={r.label}>
                 {r.label}
               </span>
             </span>
-            <span className="shrink-0 tabular-nums text-muted-foreground">
-              {fmtNum(r.count)} · {fmtPct(r.count / total)}
+            <span className="shrink-0 tabular-nums">
+              <span className="text-foreground">{fmtNum(r.count)}</span>
+              <span className="text-muted-foreground"> · {fmtPct(r.count / total)}</span>
             </span>
           </div>
         ))}

@@ -49,7 +49,7 @@ export function Pager({
   const cur = Math.min(Math.max(1, page), pages);
   const [sizeOpen, setSizeOpen] = useState(false);
   const [jump, setJump] = useState("");
-  const btn = "h-7 rounded px-2 hover:bg-muted disabled:opacity-40";
+  const btn = "h-8 rounded-md px-2.5 hover:bg-muted disabled:opacity-40";
 
   function goto(raw: string) {
     const n = Number(raw);
@@ -58,18 +58,24 @@ export function Pager({
   }
 
   return (
-    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-table-row-border pt-3 text-caption text-muted-foreground">
+    <nav aria-label="分页" className="mt-4 flex flex-wrap items-center justify-between gap-3 text-caption text-muted-foreground">
       <span>共 {fmtNum(total)} 条数据</span>
       <div className="flex flex-wrap items-center gap-2">
         {onExport ? (
-          <Button variant="outline" size="sm" onClick={onExport}>
+          <Button variant="primary" size="md" onClick={onExport}>
             <Download className="size-3.5" />
             导出 CSV
           </Button>
         ) : null}
         {onPageSize ? (
           <div className="relative">
-            <Button variant="outline" size="sm" onClick={() => setSizeOpen(!sizeOpen)}>
+            <Button
+              variant="outline"
+              size="md"
+              aria-haspopup="listbox"
+              aria-expanded={sizeOpen}
+              onClick={() => setSizeOpen(!sizeOpen)}
+            >
               {pageSize} 条/页
               <ChevronDown className={cn("size-3.5 transition-transform", sizeOpen && "rotate-180")} />
             </Button>
@@ -112,7 +118,7 @@ export function Pager({
                     type="button"
                     aria-current={it === cur ? "page" : undefined}
                     className={cn(
-                      "h-7 min-w-7 rounded px-1.5 tabular-nums",
+                      "h-8 min-w-8 rounded-md px-1.5 tabular-nums",
                       it === cur ? "bg-primary text-primary-foreground" : "hover:bg-muted",
                     )}
                     onClick={() => onPage(it)}
@@ -131,7 +137,7 @@ export function Pager({
                 value={jump}
                 inputMode="numeric"
                 aria-label="跳至页码"
-                className="h-6 w-10 rounded-md border border-surface-border bg-card text-center tabular-nums"
+                className="h-8 w-10 rounded-md border border-surface-border bg-card text-center text-label tabular-nums outline-none focus:ring-2 focus:ring-ring"
                 onChange={(e) => setJump(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") goto(jump);
@@ -143,6 +149,6 @@ export function Pager({
           </>
         ) : null}
       </div>
-    </div>
+    </nav>
   );
 }

@@ -58,7 +58,12 @@ export function BarList({
           {cropped ? (
             <>
               {footer ? " · " : null}
-              <button type="button" className="text-primary hover:underline" onClick={() => setOpen(!open)}>
+              <button
+                type="button"
+                aria-expanded={open}
+                className="text-caption text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                onClick={() => setOpen(!open)}
+              >
                 {open ? `只看前 ${top} 个` : "展开全部"}
               </button>
             </>
