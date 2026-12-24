@@ -77,7 +77,7 @@ make ci            # gofmt / go vet / go test + 前端 lint / typecheck / vitest
 
 ## 兼容性
 
-已验证的纯净上游基线：`multica-ai/multica` main @ `c35fd3a59`（2026-12-23，迁移至 `988_comment_reply_actions`）。
+已验证的纯净上游基线：`multica-ai/multica` main @ `c917fbceec62`（2026-12-24，迁移至 `1045_wakeup_change_actor`，public 表 200 张；旧基线 `c35fd3a59` / 迁移 988 已通过，最新上游已完成真实库联调）。
 详细核对记录与限制见 [docs/compat-matrix.md](docs/compat-matrix.md)。控制面读取的是 Multica 的数据库 schema，升级上游前请先跑 `make compat`（需要 5435 纯净上游库）。
 
 ## 开发命令
