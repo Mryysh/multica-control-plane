@@ -583,7 +583,7 @@ export function RankRow({
   );
 }
 
-// 总览的运行时摘要：与任务进度卡共用摘要母版（总数 / 在线率 + 进度条 + 三格内嵌指标：本地 / 云服务 / 缓存命中）；
+// 总览的运行时摘要：与任务进度卡共用摘要母版（总数 / 在线率 + 进度条 + 三格内嵌指标：本地 / 云端 / 缓存命中）；
 // 分布与趋势在「运行时」页，同一份数据不铺两遍。
 /**
  * 运行时舰队的四项基础指标。总览和运行时页共用同一份渲染，
@@ -595,7 +595,7 @@ export function RuntimeFleetKpis({
   online,
   offline,
   local,
-  cloudService,
+  cloud,
   tail,
 }: {
   total: number;
@@ -603,7 +603,7 @@ export function RuntimeFleetKpis({
   online: number;
   offline: number;
   local: number;
-  cloudService: number;
+  cloud: number;
   /** 第五格：运行时页放时间范围内运行数。 */
   tail?: ReactNode;
 }) {
@@ -622,19 +622,19 @@ export function RuntimeFleetKpis({
           )
         }
       />
-      {/* 色点只给「状态」（在线是 success），类别（本地 / 云服务）靠图标区分：
+      {/* 色点只给「状态」（在线是 success），类别（本地 / 云端）靠图标区分：
           对齐 Multica 官方——彩色预算留给状态，类别用图形识别。
           否则一排四个色点读不出含义，只是装饰。 */}
       <Kpi label="在线" tone="ok" value={fmtNum(online)} hint={total ? `在线率 ${fmtPct(online / total)}` : ""} />
       <Kpi label="本地" value={fmtNum(local)} />
-      <Kpi label="云服务" value={fmtNum(cloudService)} hint={total ? `占 ${fmtPct(cloudService / total)}` : undefined} />
+      <Kpi label="云端" value={fmtNum(cloud)} hint={total ? `占 ${fmtPct(cloud / total)}` : undefined} />
       {tail}
     </KpiStrip>
   );
 }
 
 // 运行时摘要卡：与总览左侧「任务进度」共用 components/summary.tsx 的同一套摘要母版
-// （双大号数字 → 占比条 → 图例 + 右侧口径 → 分隔线 → 3 格浅灰内嵌指标：本地 / 云服务 / 缓存命中），不再各写一套样式。
+// （双大号数字 → 占比条 → 图例 + 右侧口径 → 分隔线 → 3 格浅灰内嵌指标：本地 / 云端 / 缓存命中），不再各写一套样式。
 export function RuntimeFleetCard({ u, onNavigate }: { u: UsageReport; onNavigate?: (page: Page) => void }) {
   const rt = u.runtime || {
     total: 0,
@@ -650,6 +650,7 @@ export function RuntimeFleetCard({ u, onNavigate }: { u: UsageReport; onNavigate
   const online = rt.online || 0;
   const offline = rt.offline || 0;
   const merged = !!(rt.registrations && rt.registrations > total);
+  const cloud = (rt.cloud || 0) + (rt.cloud_service || 0);
   const days = u.active_window_days || 0;
   // 在线率定调：全部在线 success、部分离线 warning-strong、全部离线 destructive；没有运行时保持中性。
   const tone: SummaryTone = !total ? "muted" : offline === 0 ? "ok" : online === 0 ? "danger" : "warn";
@@ -704,9 +705,9 @@ export function RuntimeFleetCard({ u, onNavigate }: { u: UsageReport; onNavigate
           />
           <SummaryTile
             icon={<Cloud className="size-3.5" />}
-            label="云服务"
-            value={fmtNum(rt.cloud_service)}
-            hint={total ? `占 ${fmtPct(rt.cloud_service / total)}` : undefined}
+            label="云端"
+            value={fmtNum(cloud)}
+            hint={total ? `占 ${fmtPct(cloud / total)}` : undefined}
           />
           <SummaryTile
             icon={<Gauge className="size-3.5" />}

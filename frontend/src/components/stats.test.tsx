@@ -92,19 +92,19 @@ describe("总览运行时摘要卡", () => {
     expect(html).toContain("占 75%");
     expect(html).toContain("占 25%");
     expect(html).not.toContain("占 0%");
-    expect(html).not.toContain("云端");
+    expect(html).toContain("云端");
     expect(html).toContain("近 30 天");
     expect(html).not.toContain("已合并登记");
     expect(html.match(/rounded-xl bg-muted\/60/g)).toHaveLength(3);
   });
 
-  it("部分离线用 warning，展示合并登记且不再出现云端格", () => {
+  it("部分离线用 warning，展示合并登记并展示云端占比", () => {
     const html = renderToStaticMarkup(
       <RuntimeFleetCard u={fleetReport({ total: 4, registrations: 6, online: 2, offline: 2, local: 2, cloud_service: 1, cloud: 1 })} />,
     );
     expect(html).toContain("text-warning-strong");
     expect(html).toContain("50%");
-    expect(html).not.toContain("云端");
+    expect(html).toContain("云端");
     expect(html).toContain("全部工作区 · 已合并登记");
     expect(html).toContain("width:50%");
   });

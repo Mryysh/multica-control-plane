@@ -1,4 +1,4 @@
-// 运行时：执行智能体的本地 / 云服务进程。列表给出状态与窗口内用量，
+// 运行时：执行智能体的本地 / 云端进程。列表给出状态与窗口内用量，
 // 点开一行看这台机器在何时消耗、花在哪些智能体和模型上（对齐 Multica 运行时详情）。
 import { axisTicks } from "../components/chart-style";
 import { useState } from "react";
@@ -182,7 +182,7 @@ export function RuntimesPage({ days, reload, noCache, query, onQuery }: PageProp
         online={sum.online}
         offline={sum.offline}
         local={sum.local}
-        cloudService={sum.cloud_service}
+        cloud={(sum.cloud || 0) + (sum.cloud_service || 0)}
         tail={<Kpi label={`近 ${days} 天运行`} value={fmtNum(sum.active)} />}
       />
       <RuntimeAnalysisCard

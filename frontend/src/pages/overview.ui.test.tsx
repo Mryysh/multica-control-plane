@@ -133,7 +133,7 @@ describe("总览页母版结构", () => {
     expect(taskCard.innerHTML).toContain("1 个在时间范围内有运行");
     expect(taskCard.innerHTML).toContain("2 人在时间范围内有任务或运行");
     expect(tileCount(taskCard)).toBe(4);
-    // 运行时摘要卡：同一结构，底部 3 格为本地 / 云服务 / 缓存命中。
+    // 运行时摘要卡：同一结构，底部 3 格为本地 / 云端 / 缓存命中。
     const runtimeCard = analysisCards.find((card) => card.textContent?.includes("查看运行时"))!;
     expect(runtimeCard.querySelector("h2 svg")).toBeNull();
     expect(runtimeCard.querySelector(".lucide-hard-drive")).toBeTruthy();
@@ -144,8 +144,7 @@ describe("总览页母版结构", () => {
     expect(runtimeCard.textContent).toContain("运行时总数");
     expect(runtimeCard.textContent).toContain("在线率");
     expect(runtimeCard.textContent).toContain("本地");
-    expect(runtimeCard.textContent).toContain("云服务");
-    expect(runtimeCard.textContent).not.toContain("云端");
+    expect(runtimeCard.textContent).toContain("云端");
     expect(runtimeCard.textContent).toContain("缓存命中");
     expect(tileCount(runtimeCard)).toBe(3);
     expect(runtimeCard.textContent).toContain("全部工作区 · 已合并登记");
