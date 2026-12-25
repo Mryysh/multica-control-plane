@@ -66,7 +66,25 @@ describe("客户端构成占比", () => {
     expect(blocks.map((b) => b.type)).toEqual(["web", "desktop"]);
     expect(blocks[0]).toMatchObject({ label: "Web", totalUsers: 92 });
     expect(blocks[0].segments.map((s) => s.key)).toEqual(["dev", "v1"]);
+    expect(blocks[0].segments[1]).toMatchObject({ latest: true });
     expect(blocks[1].segments.map((s) => s.key)).toEqual(["v1", "v2", "v3", "v4", "__other__"]);
+    expect(blocks[1].segments[0]).toMatchObject({ latest: true });
     expect(blocks[1].segments[4]).toMatchObject({ label: "其他", value: 1, color: "var(--dv-cat-other)" });
+  });
+
+  it("最新版本人数排不进前 4 时仍单独成段，原第 4 名及之后并入其他", () => {
+    const blocks = versionShareBlocks([
+      { client_type: "desktop", version: "v1", users: 10, rows: 20, status: "outdated" },
+      { client_type: "desktop", version: "v2", users: 8, rows: 18, status: "outdated" },
+      { client_type: "desktop", version: "v3", users: 6, rows: 9, status: "outdated" },
+      { client_type: "desktop", version: "v4", users: 4, rows: 6, status: "outdated" },
+      { client_type: "desktop", version: "v5", users: 2, rows: 2, status: "outdated" },
+      { client_type: "desktop", version: "v6", users: 1, rows: 1, status: "latest" },
+    ]);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0].segments.map((s) => s.key)).toEqual(["v1", "v2", "v3", "v6", "__other__"]);
+    expect(blocks[0].segments[3]).toMatchObject({ label: "v6", value: 1, latest: true });
+    expect(blocks[0].segments[4]).toMatchObject({ label: "其他", value: 6, color: "var(--dv-cat-other)" });
+    expect(blocks[0].segments.filter((s) => s.latest).map((s) => s.key)).toEqual(["v6"]);
   });
 });

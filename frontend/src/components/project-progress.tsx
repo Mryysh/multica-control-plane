@@ -14,6 +14,7 @@ import type {
   ProjectProgressLabel,
   ProjectProgressPoint,
   ProjectProgressReport,
+  StatsTab,
 } from "../lib/types";
 import { Note } from "./note";
 import { Button } from "./button";
@@ -58,7 +59,7 @@ export function ProgressSummary({ progress }: { progress: IssueProgress }) {
       <div className="flex flex-wrap gap-x-3 gap-y-1 text-caption text-muted-foreground">
         {legend.map((item) => (
           <span key={item.key} className="inline-flex items-center gap-1.5">
-            <span className={`size-2 rounded-sm ${item.swatch}`} aria-hidden="true" />
+            <span className={`size-2 shrink-0 rounded-sm ${item.swatch}`} aria-hidden="true" />
             {item.label}
             <span className="tabular-nums text-foreground">{fmtNum(item.count)}</span>
           </span>
@@ -67,7 +68,7 @@ export function ProgressSummary({ progress }: { progress: IssueProgress }) {
             也免得再写一句「不计入进度」——条本身不含它已经表达了。 */}
         {progress.cancelled > 0 ? (
           <span className="inline-flex items-center gap-1.5">
-            <span className="size-2 rounded-sm bg-muted-foreground/20" aria-hidden="true" />
+            <span className="size-2 shrink-0 rounded-sm bg-muted-foreground/20" aria-hidden="true" />
             已取消
             <span className="tabular-nums text-foreground">{fmtNum(progress.cancelled)}</span>
           </span>
@@ -326,7 +327,7 @@ export function ProjectProgressPanel({
   id: string;
   title: string;
   dueDate?: string;
-  onNavigate?: (page: Page, q?: string) => void;
+  onNavigate?: (page: Page, q?: string, tab?: StatsTab, extra?: Record<string, string>) => void;
 }) {
   const [data, setData] = useState<ProjectProgressReport | null>(null);
   const [error, setError] = useState("");
@@ -376,7 +377,12 @@ export function ProjectProgressPanel({
         {axis === "assignee" ? <AssigneeList rows={data.by_assignee} /> : <LabelList rows={data.by_label} />}
         {axis === "label" ? <Note>任务可同时属于多个标签，标签合计可能大于任务总数。</Note> : null}
         {onNavigate ? (
-          <Button variant="primary" size="md" onClick={() => onNavigate("stats", title)}>
+          // 统计页默认按成员分类；切到「按模块」并按名称搜索，同时带 project_id 让 KPI / 趋势也按该模块过滤。
+          <Button
+            variant="primary"
+            size="md"
+            onClick={() => onNavigate("stats", title, "usage", { dim: "project", project_id: id })}
+          >
             查看这个模块的用量
           </Button>
         ) : null}

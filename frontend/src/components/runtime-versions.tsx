@@ -240,7 +240,7 @@ export function RuntimeAnalysisCard({
           )}
           {/* 工具视图的图例：色块直接对应条上的颜色。守护进程视图的图例由图表自带。 */}
           {view === "tool" && allGroups.length > 0 ? (
-            <ul className="mt-3 flex items-center gap-4 text-caption text-muted-foreground">
+            <ul className="mt-3 flex flex-wrap items-center justify-center gap-4 text-caption text-muted-foreground">
               <li className="inline-flex items-center gap-2">
                 <span className="size-2 shrink-0 rounded-sm" style={{ background: "var(--chart-1)" }} aria-hidden="true" />
                 在用
@@ -525,7 +525,7 @@ function DaemonVersionChart({
         </ResponsiveContainer>
       </div>
       {/* 图例按最新在前排列，和柱子自上而下的顺序一致。 */}
-      <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-caption text-muted-foreground">
+      <ul className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-caption text-muted-foreground">
         {segments.map((s) => (
           <li key={s.key} className="inline-flex items-center gap-1.5">
             <span className="size-2 shrink-0 rounded-sm" style={{ background: s.color }} aria-hidden="true" />
@@ -534,11 +534,11 @@ function DaemonVersionChart({
         ))}
       </ul>
       {series.coveredDays < Number(win) ? (
-        <p className="text-caption text-muted-foreground">
+        <p className="text-center text-caption text-muted-foreground">
           自 {series.firstSnapshotDate ? fmtAxisDate(series.firstSnapshotDate) : "—"} 起，共 {series.coveredDays} 天
         </p>
       ) : null}
-      {differenceNote ? <p className="text-caption text-muted-foreground">{differenceNote}</p> : null}
+      {differenceNote ? <p className="text-center text-caption text-muted-foreground">{differenceNote}</p> : null}
     </div>
   );
 }

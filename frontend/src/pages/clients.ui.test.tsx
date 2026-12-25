@@ -109,7 +109,13 @@ describe("客户端页母版结构", () => {
     expect(screen.getAllByText("活跃记录").length).toBeGreaterThan(0);
     expect(container.querySelector('[aria-label="每日活跃成员构成堆叠柱"]')).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "版本分布" }));
+    expect(window.location.search).toContain("cview=version");
     expect(screen.getByText(/各端把所选时间范围内出现过的最高版本视为最新版本/)).toBeTruthy();
+    // 版本分布图例与版本明细表同一口径：各端最新版本标出「最新」。
+    for (const label of ["Web版本构成占比", "桌面端版本构成占比"]) {
+      const bar = container.querySelector(`[aria-label="${label}"]`);
+      expect(bar?.parentElement?.textContent).toContain("最新");
+    }
     expect(screen.getByText(/客户端活跃按 UTC 日期统计（即每天北京时间 8:00 换日）/)).toBeTruthy();
     expect(container.querySelectorAll("select")).toHaveLength(0);
   });
@@ -143,5 +149,13 @@ describe("客户端页母版结构", () => {
       report.latest_versions = origLatest;
       report.by_user = origUsers;
     }
+  });
+
+  it("客户端分析视图从 URL 的 cview 恢复，刷新与分享链接可复现", () => {
+    window.history.replaceState({}, "", "/?p=clients&cview=version");
+    renderPage();
+    expect(screen.getByRole("button", { name: "版本分布" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText(/各端把所选时间范围内出现过的最高版本视为最新版本/)).toBeTruthy();
+    expect(window.location.search).toContain("cview=version");
   });
 });

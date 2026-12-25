@@ -413,8 +413,9 @@ export function App() {
     const nextTab: StatsTab = nextPage === "stats" ? (tab ?? "usage") : statsTab;
     setQuery(nextQuery);
     if (nextPage !== page) {
-      setProjectId("");
-      setSquadId("");
+      // 跨页深链可按 extra 带入模块 / 归属筛选（如模块的「查看这个模块的用量」）；普通切页照旧清空。
+      setProjectId(extra?.project_id || "");
+      setSquadId(extra?.squad_id || "");
     }
     if (nextPage === "stats") setStatsTab(nextTab);
     setPage(nextPage);

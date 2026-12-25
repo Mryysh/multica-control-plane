@@ -174,17 +174,17 @@ function Trend({ rows, empty }: { rows: { label: string; created: number; done: 
   const points = rows.map((r) => ({ ...r, total: (r.created || 0) + (r.done || 0) }));
   return (
     <div>
-      <div className="mb-2 flex gap-3 text-caption text-muted-foreground">
+      <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1.5 text-caption text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-sm bg-chart-4" />
+          <span className="size-2 shrink-0 rounded-sm bg-chart-4" aria-hidden="true" />
           新建
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-sm bg-chart-1" />
+          <span className="size-2 shrink-0 rounded-sm bg-chart-1" aria-hidden="true" />
           已完成
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-0.5 w-3 bg-chart-2" />
+          <span className="h-0.5 w-3 shrink-0 bg-chart-2" aria-hidden="true" />
           合计
         </span>
       </div>

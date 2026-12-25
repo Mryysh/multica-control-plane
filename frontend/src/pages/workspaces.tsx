@@ -88,7 +88,8 @@ export function WorkspacesPage({ days, reload, noCache, onNavigate, query, onQue
         <PagedTable
           rows={filtered}
           cols={cols}
-          onRow={(w) => onNavigate("stats", w.name)}
+          // 跳到统计页时同时切到「按工作区」分类并按名称搜索，否则默认按成员搜不到这一行。
+          onRow={(w) => onNavigate("stats", w.name, "usage", { dim: "workspace" })}
           rowActions={(w) => [{ label: "复制工作区编号", value: w.id }, { label: "复制工作区标识", value: w.slug }]}
           exportName="工作区"
           csvHeaders={["工作区", "标识", "任务", "时间范围内新建", "运行", "模块", "智能体", "成员", "最近运行", "状态"]}

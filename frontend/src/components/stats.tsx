@@ -61,23 +61,28 @@ function fmtByMetric(v: number, metric: Metric) {
   return fmtNum(v);
 }
 
+// 跨页跳转：与 App 的 goto 同签名，可带统计页签与页内筛选参数（如 dim / status）。
+type Navigate = (page: Page, q?: string, tab?: StatsTab, extra?: Record<string, string>) => void;
+
 // 需要关注：只列能直接数出来的异常，每项跳到对应页；没有异常就不显示。
-type AlertItem = { key: string; label: string; page: Page; q?: string; tab?: StatsTab };
+type AlertItem = { key: string; label: string; page: Page; q?: string; tab?: StatsTab; extra?: Record<string, string> };
 
 function alertsOf(u: UsageReport): AlertItem[] {
   const items: AlertItem[] = [];
   const t = u.totals;
   if (t?.failed_tasks) items.push({ key: "failed", label: `${fmtNum(t.failed_tasks)} 次运行失败`, page: "stats", tab: "errors" });
-  if (u.runtime?.offline) items.push({ key: "offline", label: `${fmtNum(u.runtime.offline)} 台运行时离线`, page: "agents", q: "offline" });
+  // 离线运行时去运行时页的「离线」筛选；智能体页没有离线筛选，搜 "offline" 命中不了任何记录。
+  if (u.runtime?.offline) items.push({ key: "offline", label: `${fmtNum(u.runtime.offline)} 台运行时离线`, page: "runtimes", extra: { status: "offline" } });
   if (u.tasks_without_usage) items.push({ key: "no-usage", label: `${fmtNum(u.tasks_without_usage)} 次运行未上报用量`, page: "stats" });
   const unpriced = unpricedLabel(u);
-  if (unpriced) items.push({ key: "unpriced", label: unpriced, page: "prices" });
+  // 价目页用 focus=unmapped 滚到待补价 / 未映射清单，而不是只落到页面顶部。
+  if (unpriced) items.push({ key: "unpriced", label: unpriced, page: "prices", extra: { focus: "unmapped" } });
   return items;
 }
 
 // 需要关注：与页面说明同一套提示条（Note warn），异常项直接点进对应页。
 // 总览与用量共用，位置固定在页面统计带之前，不再一处在运行时下面、一处在 KPI 上面。
-export function AttentionNote({ u, onNavigate }: { u: UsageReport; onNavigate?: (page: Page, q?: string, tab?: StatsTab) => void }) {
+export function AttentionNote({ u, onNavigate }: { u: UsageReport; onNavigate?: Navigate }) {
   const alerts = alertsOf(u);
   if (!alerts.length) return null;
   return (
@@ -85,7 +90,7 @@ export function AttentionNote({ u, onNavigate }: { u: UsageReport; onNavigate?: 
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">需要关注</span>
         {alerts.map((a) => (
-          <Button key={a.key} variant="outline" size="md" onClick={() => onNavigate?.(a.page, a.q, a.tab)}>
+          <Button key={a.key} variant="outline" size="md" onClick={() => onNavigate?.(a.page, a.q, a.tab, a.extra)}>
             {a.label}
           </Button>
         ))}
@@ -195,7 +200,7 @@ export function StatsTrend({ u }: { u: UsageReport }) {
 }
 
 /** 排行榜：放在总览作为「谁消耗最多」的入口，用量页用维度浏览器代替。 */
-export function StatsRank({ u, onNavigate }: { u: UsageReport; onNavigate?: (page: Page, q?: string, tab?: StatsTab) => void }) {
+export function StatsRank({ u, onNavigate }: { u: UsageReport; onNavigate?: Navigate }) {
   return <Rank u={u} onNavigate={onNavigate} />;
 }
 
@@ -264,10 +269,10 @@ function DailyChart({ daily, days }: { daily: UsageReport["daily"]; days: number
       ) : (
         <>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-caption text-muted-foreground">
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-x-4 gap-y-1.5">
           {segments.map((s) => (
             <span key={s.key} className="inline-flex items-center gap-1.5">
-              <span className="size-2 rounded-sm" style={{ background: s.color }} />
+              <span className="size-2 shrink-0 rounded-sm" style={{ background: s.color }} aria-hidden="true" />
               {s.label}
             </span>
           ))}
@@ -291,7 +296,7 @@ function DailyChart({ daily, days }: { daily: UsageReport["daily"]; days: number
                     <div className="mb-1 font-medium">{label}</div>
                     {segments.map((s) => (
                       <div key={s.key} className="flex items-center gap-1.5">
-                        <span className="size-2 rounded-sm" style={{ background: s.color }} />
+                        <span className="size-2 shrink-0 rounded-sm" style={{ background: s.color }} aria-hidden="true" />
                         {s.label} {fmtByMetric(Number((row as Record<string, unknown>)[s.key] || 0), metric)}
                       </div>
                     ))}
@@ -362,7 +367,7 @@ const DIM_ROWS: Record<Dim, (u: UsageReport) => NamedUsage[] | undefined> = {
   runtime: (u) => u.by_runtime,
 };
 
-function Rank({ u, onNavigate }: { u: UsageReport; onNavigate?: (page: Page, q?: string) => void }) {
+function Rank({ u, onNavigate }: { u: UsageReport; onNavigate?: Navigate }) {
   const [dim, setDim] = useState<Dim>("member");
   const [metric, setMetric] = useState<Metric>("tokens");
   const [dir, setDir] = useState<"asc" | "desc">("desc");
@@ -480,7 +485,8 @@ function Rank({ u, onNavigate }: { u: UsageReport; onNavigate?: (page: Page, q?:
                     metric={metric}
                     max={max}
                     costOnly={costOnly}
-                    onOpen={() => onNavigate?.("stats", x.name)}
+                    // 带上排行榜当前分类；统计页的「按成员」维度值是 user，其余维度名一致。
+                    onOpen={() => onNavigate?.("stats", x.name, "usage", { dim: dim === "member" ? "user" : dim })}
                     expandable={expandable}
                     expanded={expanded}
                     onToggle={() => setOpenSquad(expanded ? "" : memberKey)}

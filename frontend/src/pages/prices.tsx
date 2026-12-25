@@ -1,5 +1,5 @@
 // 价目：费用按 Multica 官方价优先估算，未收录的型号使用本页价目补充。
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getJSON, sendJSON } from "../lib/api";
 import { fmtNum, fmtPct, fmtRate, fmtTime, fmtUnitPrice } from "../lib/format";
 import type { Price, PriceAlias, PriceHit, PriceIgnore, UnmappedModel, UsageReport } from "../lib/types";
@@ -288,6 +288,8 @@ export function PricesPage({
   days?: number;
 }) {
   const [q, setQ] = useUrlParam<string>("q", "");
+  // 从「需要关注」的未维护价格告警跳来时定位到未映射型号清单（等数据渲染出卡片后再滚动）。
+  const [focus] = useUrlParam<string>("focus", "");
   // 窗口跟随页面：总览 / 用量的未维护价格提示是按当前窗口算的，价目页必须用同一个窗口，
   // 否则从提示点进来会看不到那几个型号。
   const { data, error, loading, retry } = useLoad(`prices:${tick}:${noCache}:${days}`, async (signal) => {
@@ -306,6 +308,10 @@ export function PricesPage({
       totalTokens: u.totals?.total_tokens || 0,
     };
   });
+  useEffect(() => {
+    if (focus !== "unmapped" || !data) return;
+    document.getElementById("unmapped-models")?.scrollIntoView({ block: "start" });
+  }, [focus, data]);
   const [msg, setMsg] = useState("");
   const [rowMsg, setRowMsg] = useState("");
   const [pendingMsg, setPendingMsg] = useState("");
@@ -784,6 +790,7 @@ export function PricesPage({
       <Note>费用按 Multica 官方价优先估算，未收录的型号可使用本页价目补充。</Note>
       {msg ? <Note tone="danger">{msg}</Note> : null}
       {pendingCount > 0 || ignoredRows.length > 0 ? (
+        <div id="unmapped-models">
         <Card
           title={
             unmappedGroups.actionable.length > 0
@@ -881,6 +888,7 @@ export function PricesPage({
             </section>
           ) : null}
         </Card>
+        </div>
       ) : null}
       <Card
         title={<Heading>价目表</Heading>}

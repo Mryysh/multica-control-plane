@@ -19,7 +19,7 @@ import {
 } from "../lib/client-insights";
 import { downloadCSV } from "../lib/csv";
 import { fmtAxisDate, fmtNum, fmtTime } from "../lib/format";
-import { dvCat, sharePercents, topWithOther, type ShareSegment } from "../lib/share";
+import { DV_OTHER, dvCat, sharePercents, topWithOther, type ShareSegment } from "../lib/share";
 import type {
   ClientUsageBreakdown,
   ClientUsageDay,
@@ -54,6 +54,7 @@ const CLIENT_VIEW_VALUES = ["all", "outdated"] as const;
 type ClientMemberView = (typeof CLIENT_VIEW_VALUES)[number];
 
 type ClientAnalysisView = "daily" | "mix" | "version";
+const CLIENT_ANALYSIS_VALUES: readonly ClientAnalysisView[] = ["daily", "mix", "version"];
 const CLIENT_ANALYSIS_OPTIONS: Array<[ClientAnalysisView, string]> = [
   ["daily", "每日活跃"],
   ["mix", "客户端构成"],
@@ -113,14 +114,23 @@ export function osSegments(byOs: ClientUsageBreakdown[]): ShareSegment[] {
   );
 }
 
+export type VersionShareSegment = ShareSegment & {
+  /** 该端窗口内出现过的最高版本；即使人数少也单独成段，避免最新版被折进「其他」。 */
+  latest?: boolean;
+};
+
 export type VersionShareBlock = {
   type: string;
   label: string;
   totalUsers: number;
-  segments: ShareSegment[];
+  segments: VersionShareSegment[];
 };
 
-/** 版本构成：按客户端类型分面，各取用户数 Top 4 + 其他，避免长尾版本把堆叠切成碎片。 */
+/**
+ * 版本构成：按客户端类型分面，各取用户数 Top 4 + 其他，避免长尾版本把堆叠切成碎片。
+ * 最新版本保底单独成段：人数排不进前 4 时顶替第 4 名，原第 4 名及之后并入「其他」，
+ * 与版本明细表的「最新」状态同一口径（status === "latest"）。
+ */
 export function versionShareBlocks(rows: ClientVersionRow[]): VersionShareBlock[] {
   const byType = new Map<string, ClientVersionRow[]>();
   for (const row of rows) {
@@ -138,12 +148,20 @@ export function versionShareBlocks(rows: ClientVersionRow[]): VersionShareBlock[
     })
     .map(([type, list]) => {
       const totalUsers = list.reduce((sum, r) => sum + (r.users || 0), 0);
-      const segments = topWithOther(
-        list,
-        4,
-        (r) => r.users || 0,
-        (r, i) => ({ key: r.version, label: r.version, value: r.users || 0, color: dvCat(i) }),
-      );
+      const ranked = list.filter((r) => (r.users || 0) > 0).sort((a, b) => (b.users || 0) - (a.users || 0));
+      const top = ranked.slice(0, 4);
+      const latest = ranked.find((r) => r.status === "latest");
+      if (latest && top.length > 0 && !top.includes(latest)) top[top.length - 1] = latest;
+      const topSet = new Set(top);
+      const segments: VersionShareSegment[] = top.map((r, i) => ({
+        key: r.version,
+        label: r.version,
+        value: r.users || 0,
+        color: dvCat(i),
+        latest: r.status === "latest",
+      }));
+      const rest = ranked.filter((r) => !topSet.has(r)).reduce((sum, r) => sum + (r.users || 0), 0);
+      if (rest > 0) segments.push({ key: "__other__", label: "其他", value: rest, color: DV_OTHER });
       return { type, label: clientTypeLabel(type), totalUsers, segments };
     })
     .filter((b) => b.segments.length > 0 && b.totalUsers > 0);
@@ -169,9 +187,14 @@ function VersionShare({ rows }: { rows: ClientVersionRow[] }) {
                 <li key={s.key} className="flex items-center justify-between gap-3 text-caption">
                   <span className="inline-flex min-w-0 items-center gap-1.5">
                     <span className="size-2 shrink-0 rounded-sm" style={{ background: s.color }} aria-hidden="true" />
-                    <code className="truncate font-mono text-caption text-foreground" title={s.label}>
+                    <code className="min-w-0 truncate font-mono text-caption text-foreground" title={s.label}>
                       {s.label}
                     </code>
+                    {s.latest ? (
+                      <span className="shrink-0">
+                        <StatusPill tone="ok">最新</StatusPill>
+                      </span>
+                    ) : null}
                   </span>
                   <span className="shrink-0 tabular-nums text-muted-foreground">
                     {fmtNum(s.value)} 人 · <span className="text-foreground">{pcts[i]}%</span>
@@ -467,10 +490,10 @@ function ClientActivityChart({ daily, days }: { daily: ClientUsageDay[]; days: n
   return (
     <>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-caption text-muted-foreground">
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-x-4 gap-y-1.5">
           {CLIENT_MIX.map((m) => (
             <span key={m.key} className="inline-flex items-center gap-1.5">
-              <span className="size-2 rounded-sm" style={{ background: m.color }} />
+              <span className="size-2 shrink-0 rounded-sm" style={{ background: m.color }} aria-hidden="true" />
               {m.label}
             </span>
           ))}
@@ -502,7 +525,7 @@ function ClientActivityChart({ daily, days }: { daily: ClientUsageDay[]; days: n
                       const pcts = sharePercents(CLIENT_MIX.map((m) => row[m.key]), row.users);
                       return CLIENT_MIX.map((m, i) => (
                         <div key={m.key} className="flex items-center gap-1.5 text-muted-foreground">
-                          <span className="size-2 rounded-sm" style={{ background: m.color }} />
+                          <span className="size-2 shrink-0 rounded-sm" style={{ background: m.color }} aria-hidden="true" />
                           {m.label} {fmtNum(row[m.key])}（{pcts[i]}%）
                         </div>
                       ));
@@ -537,7 +560,8 @@ export function ClientsPage({ days, reload, noCache, query, onQuery }: PageProps
     getJSON<ClientUsageReport>("/api/clients", { days, refresh: noCache, signal }),
   );
   const [memberView, setMemberView] = useUrlParam<ClientMemberView>("view", "all", CLIENT_VIEW_VALUES);
-  const [analysisView, setAnalysisView] = useState<ClientAnalysisView>("daily");
+  // 分析视图写 URL（cview；默认 daily 不写），刷新 / 复制链接 / 后退保持当前视图；成员筛选已占用 view。
+  const [analysisView, setAnalysisView] = useUrlParam<ClientAnalysisView>("cview", "daily", CLIENT_ANALYSIS_VALUES);
   const [selectedVersion, setSelectedVersion] = useState<ClientVersionRow | null>(null);
   const [selectedMember, setSelectedMember] = useState<ClientUserRow | null>(null);
   const [memberList, setMemberList] = useState<{
@@ -719,7 +743,7 @@ export function ClientsPage({ days, reload, noCache, query, onQuery }: PageProps
         <Kpi
           label="活跃成员"
           value={fmtNum(t.active_users)}
-          hint={"Web " + fmtNum(t.web_only_users) + " · 双端 " + fmtNum(t.both_users) + " · 桌面端 " + fmtNum(t.desktop_only_users)}
+          hint={"仅 Web " + fmtNum(t.web_only_users) + " · 双端 " + fmtNum(t.both_users) + " · 仅桌面端 " + fmtNum(t.desktop_only_users)}
         />
         <Kpi
           label="日均活跃"
