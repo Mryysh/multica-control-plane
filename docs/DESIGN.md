@@ -84,6 +84,7 @@
 - 英文翻译统一维护在 `frontend/src/i18n/messages/en/*.ts`，key 与中文源文案逐字符一致；`npm run i18n:check` 检查缺失 key、未包装中文和重复冲突，已接入 `make ci`。
 - 不翻译用户数据与专有名词：工作区 / 智能体 / 成员 / 标签名称、模型 ID、产品与工具名（Multica、Cursor、Claude Code 等）、协议与格式名（MCP、OIDC、CSV、URL、Token 等）。
 - 日期、时间与数字格式使用 `getLocale()`；测试默认语言为 `zh-CN`，英文用例可通过 `setLocale("en")` 验证。
+- 当前范围：前端界面文案全部中英双语；后端 API 返回的运维摘要、审计详情与校验错误暂保持中文（后续通过 `Accept-Language` 扩展）。
 
 ## 验收与约束
 
