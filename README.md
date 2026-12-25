@@ -1,5 +1,7 @@
 # Multica Control Plane
 
+简体中文 | [English](README.en.md)
+
 面向自托管 [Multica](https://github.com/multica-ai/multica) 的开源治理控制平面（非官方社区项目）。它把跨工作区的成本 / 用量、运行与客户端状态、访问与审计集中到一个默认只读的控制台。
 
 > 本项目与 Index Labs / Multica 官方无关联，基于 Multica 生态构建；Multica 是其各自权利人的商标。
@@ -11,6 +13,7 @@
 - **治理与审计**：本地管理员账号、访问令牌、通用 OIDC 登录、访问名单、admin / operator 角色、统一审计日志、模型价目管理
 - **运维辅助**：运行监控（实例健康 / 队列 / 数据新鲜度 / 跨维度核对）、客户端版本治理、daemon 版本快照
 - **交付形态**：单个 Go 二进制（内嵌 React 前端）+ 独立控制面 Postgres；默认只读，不写 Multica 业务表
+- **中英双语**：界面支持简体中文与 English，首次按浏览器语言自动选择，可在左下角账号菜单切换
 
 ## 架构
 

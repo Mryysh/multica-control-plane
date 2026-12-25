@@ -52,6 +52,7 @@ from `.nvmrc` and rejects Windows Node under `/mnt/*`.
 - Follow the single design system in `frontend/src/styles/tokens.css` and
   `docs/DESIGN.md`; use shared components and a page template instead of one-off
   styles.
+- All UI copy must go through `t()` from `frontend/src/i18n` with matching entries in `frontend/src/i18n/messages/en/*.ts` (Simplified Chinese is the source language); run `npm run i18n:check` (also part of `make ci`). Do not translate user data, model IDs, or product/protocol names.
 - Commit messages follow Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`).
 - Do not include secrets, real customer data, or internal URLs in commits,
   tests, fixtures, screenshots, or issues.
