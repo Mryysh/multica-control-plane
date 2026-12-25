@@ -1,11 +1,40 @@
-name: Bug report
-description: Report a reproducible problem
-labels: [bug]
+name: "Bug Report"
+description: Report a reproducible problem in the control plane
+title: "[Bug]: "
+labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
         Thanks for reporting. Do not include secrets, tokens, internal URLs, or customer data.
+        Problems in Multica itself (server, desktop, CLI, daemon) belong to the upstream project: https://github.com/multica-ai/multica/issues
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What went wrong, and how does it affect what you are trying to do?
+      placeholder: |
+        When I ..., the control plane ..., so I cannot ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What should happen instead?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Actions that led to the problem; if intermittent, include how often it happens.
+      placeholder: |
+        1. Go to ...
+        2. Open ...
+        3. Observe ...
+    validations:
+      required: true
   - type: input
     id: version
     attributes:
@@ -14,14 +43,41 @@ body:
     validations:
       required: true
   - type: textarea
-    id: what
+    id: evidence
     attributes:
-      label: What happened?
-      description: Steps to reproduce, expected vs actual behavior, relevant logs (redacted).
+      label: Screenshots or logs (optional)
+      description: Attach screenshots or recordings, or paste relevant redacted logs.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment (optional)
+      description: OS, deployment (Docker / local), browser, and Multica upstream version if relevant.
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Deployment type
+      description: How are you running the control plane?
+      options:
+        - Self-hosted control plane (real database)
+        - Demo mode (DEMO_MODE=1)
+        - Not sure
     validations:
       required: true
-  - type: input
-    id: env
+  - type: dropdown
+    id: area
     attributes:
-      label: Environment
-      placeholder: OS, deployment (docker/local), Multica upstream version
+      label: Area
+      description: Which part of the control plane is this about?
+      options:
+        - Overview / stats / errors
+        - Runs / tasks
+        - Members / agents / workspaces / projects
+        - Runtimes / clients
+        - Pricing / cost attribution
+        - Access list / audit / login & OIDC
+        - Ops monitor
+        - Self-hosting / deployment
+        - Docs
+        - Other / not sure
+    validations:
+      required: true

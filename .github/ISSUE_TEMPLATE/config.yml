@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/Mryysh/multica-control-plane/security/advisories/new
+    about: Report vulnerabilities privately instead of opening a public issue.
+  - name: Upstream Multica issues
+    url: https://github.com/multica-ai/multica/issues/new/choose
+    about: Report bugs in Multica itself (server, desktop, CLI, daemon) to the upstream project.

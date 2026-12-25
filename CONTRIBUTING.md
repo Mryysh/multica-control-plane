@@ -18,6 +18,14 @@ make ci            # gofmt, go vet, go test, frontend lint/typecheck/vitest
 Frontend commands go through `./scripts/with-node.sh`, which loads nvm Node
 from `.nvmrc` and rejects Windows Node under `/mnt/*`.
 
+## Issues
+
+- Search existing issues first, then use the bug report or feature request form.
+- Include the control plane version/commit, deployment mode (self-hosted real database vs. `DEMO_MODE=1`), and the Multica upstream version when relevant. Keep logs, tokens, and customer data redacted.
+- UI problems are much easier to reproduce with screenshots or recordings; use demo data.
+- This repository covers only the control plane. Report bugs or feature requests in Multica itself (server, desktop, mobile, CLI, daemon) to https://github.com/multica-ai/multica/issues.
+- Report security vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+
 ## Making a change
 
 1. Open an issue or discuss the use case first for larger changes.
@@ -26,8 +34,15 @@ from `.nvmrc` and rejects Windows Node under `/mnt/*`.
    `docs/architecture.md`, `docs/compat-matrix.md`) when behavior or UI rules change.
 4. Run `make ci` and, for schema-affecting queries, `make compat` against a clean
    upstream database (port 5435).
-5. Open a PR with a short summary, verification output, and screenshots for UI
-   changes (demo data, desktop + narrow width).
+5. Open a PR using the pull request template with a short summary, verification
+   output, and screenshots for UI changes (demo data, desktop + narrow width).
+
+## Pull requests
+
+- PR titles follow Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`); fill in the Problem, Goal, Summary, and Verification sections of the template.
+- UI or interaction changes must include demo-data screenshots (desktop + narrow width); UI PRs without screenshots are not ready for review.
+- Maintainers squash-merge PRs, using the PR description as the commit message; credit co-authors in commits when needed.
+- Link the issue with `Closes #` when applicable.
 
 ## Code guidelines
 

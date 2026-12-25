@@ -78,7 +78,7 @@ make ci            # gofmt / go vet / go test + 前端 lint / typecheck / vitest
 ## 兼容性
 
 已验证的纯净上游基线：`multica-ai/multica` main @ `e9faee601dfc`（2026-12-24，迁移至 `1045_wakeup_change_actor`，public 表 200 张；旧基线 `c35fd3a59` / 迁移 988 已通过，最新上游已完成真实库联调；验收基于 `c917fbce`，随后同步到同迁移的 `e9faee60`）。
-详细核对记录与限制见 [docs/compat-matrix.md](docs/compat-matrix.md)。控制面读取的是 Multica 的数据库 schema，升级上游前请先跑 `make compat`（需要 5435 纯净上游库）。
+上游发布节奏较快（官方 README 说明多数工作日发版，巡检时最新 release 为 v0.17.3 / 2026-12-24），因此本仓库固定记录已验证的提交基线，而不追逐每个提交。详细核对记录、限制与上游巡检记录见 [docs/compat-matrix.md](docs/compat-matrix.md)。控制面读取的是 Multica 的数据库 schema，升级上游前请先跑 `make compat`（需要 5435 纯净上游库）。
 
 ## 开发命令
 
@@ -121,6 +121,10 @@ docs/                architecture.md、DESIGN.md、compat-matrix.md、adr/
 - 控制面不提供向 Multica 写入的接口，也不持有 Multica 管理员令牌
 - `/api/health` 不鉴权且不返回数据库原始错误；其余 `/api/*` 默认需要登录
 - 发现安全问题请按 [SECURITY.md](SECURITY.md) 私下报告
+
+## 贡献与反馈
+
+欢迎提交 Issue 和 PR：先阅读 [CONTRIBUTING.md](CONTRIBUTING.md)，按模板提供复现步骤、控制面版本与环境；界面改动请附演示数据截图（桌面 + 窄屏）。Multica 本体（服务端 / 桌面端 / CLI / daemon）的问题请反馈到 [multica-ai/multica](https://github.com/multica-ai/multica/issues)，控制面自身的漏洞请按 [SECURITY.md](SECURITY.md) 私下报告。
 
 ## 许可证与致谢
 

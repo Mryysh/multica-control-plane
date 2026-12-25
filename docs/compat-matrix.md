@@ -45,3 +45,8 @@
 - 联调期间修正：总览 / 运行时摘要“云端”口径改为 cloud + cloud_service（上游仅产出 local / cloud）
 - 边界：控制面只读，不调用 Multica 写接口，不保存上游管理员令牌
 - 验收限制：联调数据通过官方 API + SQL 构造，未运行真实 Multica daemon；runtime 心跳 / 在线状态与队列等待时间会随时间衰减（超时后上游自动标 offline、队列转 warn），在线与 ops 绿色为验收时点结果；真实 OIDC 登录 / 非管理员 403、TLS 反向代理、Docker 镜像重建未在本轮实测
+
+## 上游巡检记录（2026-12-25）
+- 官方活跃度：官方 README 说明多数工作日发版；巡检时最新 release 为 v0.17.3（2026-12-24），12 月已发布 12 个版本，main 每日有大量提交。
+- 巡检时上游 main 最新为 `c2fc4c924fe6eee4bfb72565cdf9fc8a810dc1f0`（2026-12-25T08:08:36Z），出现新的迁移（如 `1053_inbox_item_settlement_times`，新增 nullable 列）。
+- 当前控制面已验证基线仍固定为 `e9faee60`（迁移 1045、200 表）；下一次升级上游前需重新生成纯净上游快照并执行 `make compat` 与真实库联调后再更新基线。
