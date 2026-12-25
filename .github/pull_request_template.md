@@ -6,7 +6,7 @@
 
 <!-- What should be true after this change? -->
 
-## Summary
+## Proposal
 
 <!-- High-level approach and scope. Keep it focused. -->
 
@@ -27,4 +27,4 @@
 - [ ] No secrets, real customer data, or internal URLs in code, tests, fixtures, or docs
 - [ ] Stays within governance / observability for self-hosted Multica
 
-Closes #
+<!-- Closes #123 (replace 123 with the issue number) -->

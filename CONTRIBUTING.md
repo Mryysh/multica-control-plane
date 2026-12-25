@@ -39,10 +39,10 @@ from `.nvmrc` and rejects Windows Node under `/mnt/*`.
 
 ## Pull requests
 
-- PR titles follow Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`); fill in the Problem, Goal, Summary, and Verification sections of the template.
+- PR titles follow Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`); fill in the Problem, Goal, Proposal, and Verification sections of the template.
 - UI or interaction changes must include demo-data screenshots (desktop + narrow width); UI PRs without screenshots are not ready for review.
 - Maintainers squash-merge PRs, using the PR description as the commit message; credit co-authors in commits when needed.
-- Link the issue with `Closes #` when applicable.
+- Link the issue with a `Closes #123` line when applicable.
 
 ## Code guidelines
 

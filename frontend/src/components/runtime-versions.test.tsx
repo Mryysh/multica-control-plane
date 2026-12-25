@@ -156,20 +156,20 @@ describe("版本号比较", () => {
     expect(compareVersions("1.2.3", "1.2")).toBeGreaterThan(0);
   });
 
-  it("gf 后缀与预发布标签按段参与比较，正式版新于预发布版", () => {
+  it("custom 后缀与预发布标签按段参与比较，正式版新于预发布版", () => {
     expect(compareVersions("0.12.0-custom.0.1.0", "0.12.0-custom.0.1.1")).toBeLessThan(0);
     expect(compareVersions("0.9.1-custom.0.1.0-beta-V2", "0.9.1-custom.0.1.0")).toBeLessThan(0);
     expect(compareVersions("0.4.43-rc.2", "0.4.43-rc.10")).toBeLessThan(0);
   });
 
-  it("gf 定制段只和 gf 段比，同上游版本下定制版更新", () => {
+  it("custom 定制段只和 custom 段比，同上游版本下定制版更新", () => {
     expect(compareVersions("0.7.2", "0.9.0-custom.0.1.0")).toBeLessThan(0);
     expect(compareVersions("0.9.0-custom.0.1.0", "0.12.0-custom.0.1.1")).toBeLessThan(0);
     expect(compareVersions("0.9.0-custom.0.1.0", "0.9.0-custom.0.10.0")).toBeLessThan(0);
   });
 
-  it("带提交哈希的 gf 后缀也算定制版，v 前缀不影响比较", () => {
-    // 实测数据里 gf 后有接哈希的写法，没有可比数字段，但仍要排在同上游版本之后。
+  it("带提交哈希的 custom 后缀也算定制版，v 前缀不影响比较", () => {
+    // 实测数据里 custom 后有接哈希的写法，没有可比数字段，但仍要排在同上游版本之后。
     expect(compareVersions("0.4.30", "0.4.30-custom-demo0000")).toBeLessThan(0);
     expect(compareVersions("0.4.15-custom-2319ec49", "0.4.26")).toBeLessThan(0);
     expect(compareVersions("0.4.30-custom-demo0000", "0.12.0-custom.0.1.4")).toBeLessThan(0);
@@ -307,7 +307,7 @@ describe("守护进程版本每日记录序列", () => {
   });
 
   it("没有定制版本时同样按最新可比较版本取前三，自定义与未上报不进图例", () => {
-    const noGf: DaemonVersionTimeline = {
+    const noCustom: DaemonVersionTimeline = {
       days: [
         {
           date: "2026-12-15",
@@ -326,7 +326,7 @@ describe("守护进程版本每日记录序列", () => {
       snapshot_days: 1,
       current: [],
     };
-    const series = daemonChartSeries(noGf, 7);
+    const series = daemonChartSeries(noCustom, 7);
     expect(series.segments.map((s) => s.version)).toEqual(["0.17.1", "0.14.3", "0.13.0", "其他版本"]);
     expect(series.others).toBe(3);
     const row = series.rows[series.rows.length - 1];
