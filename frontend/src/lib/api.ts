@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { queryClient } from "./query-client";
 
 let onUnauthorized = () => {};
@@ -39,7 +40,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, { credentials: "same-origin", ...init });
   if (res.status === 401) {
     onUnauthorized();
-    throw new ApiError(401, "需要登录");
+    throw new ApiError(401, t("需要登录"));
   }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));

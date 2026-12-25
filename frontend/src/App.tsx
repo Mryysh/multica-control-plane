@@ -35,6 +35,7 @@ import { UserMenu, type ThemeMode } from "./components/user-menu";
 import { LoginPage } from "./pages/login";
 import { lazy, Suspense } from "react";
 import { PAGE_META } from "./pages/meta";
+import { t } from "./i18n";
 
 // 页面按需加载：首屏只带总览，其余页面切到才下载。
 const AgentsPage = lazy(() => import("./pages/agents").then((m) => ({ default: m.AgentsPage })));
@@ -56,21 +57,21 @@ const WorkspacesPage = lazy(() => import("./pages/workspaces").then((m) => ({ de
 // 页面键与 URL 不变，避免破坏旧链接。
 // 每个入口都有图标：分组标题与子项同一套尺寸，避免出现「有的有图标、有的只有圆点」。
 const STATS_NAV: Array<[Page, string]> = [
-  ["stats", "统计"],
-  ["runs", "运行记录"],
-  ["members", "成员"],
-  ["agents", "智能体"],
-  ["workspaces", "工作区"],
-  ["projects", "模块"],
-  ["runtimes", "运行时"],
-  ["clients", "客户端"],
+  ["stats", t("统计")],
+  ["runs", t("运行记录")],
+  ["members", t("成员")],
+  ["agents", t("智能体")],
+  ["workspaces", t("工作区")],
+  ["projects", t("模块")],
+  ["runtimes", t("运行时")],
+  ["clients", t("客户端")],
 ];
 const PLATFORM_NAV: Array<[Page, string]> = [
-  ["prices", "模型价目"],
-  ["audit", "操作日志"],
+  ["prices", t("模型价目")],
+  ["audit", t("操作日志")],
 ];
 // 这一页只读：服务、队列、失败运行与数据更新，不提供重试/取消/升级，所以叫「运行监控」而不是「运维」。
-const OBSERVABILITY_NAV: Array<[Page, string]> = [["ops", "运行监控"]];
+const OBSERVABILITY_NAV: Array<[Page, string]> = [["ops", t("运行监控")]];
 const ADMIN_NAV: Page[] = ["ops", "prices", "audit"];
 const STATS_PAGES = STATS_NAV.map(([page]) => page);
 
@@ -108,17 +109,17 @@ type NavGroup = {
 const NAV_GROUPS: NavGroup[] = [
   {
     id: "overview",
-    items: [{ page: "overview", label: "总览", icon: LayoutDashboard, matches: ["overview"] }],
+    items: [{ page: "overview", label: t("总览"), icon: LayoutDashboard, matches: ["overview"] }],
   },
   {
     id: "analytics",
-    label: "统计分析",
+    label: t("统计分析"),
     icon: ChartPie,
     items: STATS_NAV.map(([page, label]) => ({ page, label, icon: NAV_ICON[page], matches: [page] })),
   },
   {
     id: "platform",
-    label: "治理",
+    label: t("治理"),
     icon: ShieldCheck,
     adminOnly: true,
     items: PLATFORM_NAV.map(([page, label]) => ({ page, label, icon: NAV_ICON[page], matches: [page] })),
@@ -137,10 +138,10 @@ function groupIdOfPage(page: Page) {
 }
 
 const COMMAND_ITEMS: CommandItem[] = [
-  { page: "overview", label: "总览", group: "导航" },
-  ...STATS_NAV.map(([page, label]) => ({ page, label, group: "统计分析" })),
-  ...OBSERVABILITY_NAV.map(([page, label]) => ({ page, label, group: "可观测" })),
-  ...PLATFORM_NAV.map(([page, label]) => ({ page, label, group: "平台运营" })),
+  { page: "overview", label: t("总览"), group: t("导航") },
+  ...STATS_NAV.map(([page, label]) => ({ page, label, group: t("统计分析") })),
+  ...OBSERVABILITY_NAV.map(([page, label]) => ({ page, label, group: t("可观测") })),
+  ...PLATFORM_NAV.map(([page, label]) => ({ page, label, group: t("平台运营") })),
 ];
 
 // 登录是独立页面：未登录访问任何页面都换到 /login，登录后再回看板。
@@ -237,9 +238,9 @@ function CopyLinkButton() {
       flash("fail");
     }
   }
-  const label = status === "ok" ? "已复制" : status === "fail" ? "复制失败" : "复制链接";
+  const label = status === "ok" ? t("已复制") : status === "fail" ? t("复制失败") : t("复制链接");
   return (
-    <Button variant="ghost" size="md" onClick={copy} title="复制当前页面链接" aria-label="复制当前页面链接">
+    <Button variant="ghost" size="md" onClick={copy} title={t("复制当前页面链接")} aria-label={t("复制当前页面链接")}>
       {status === "ok" ? <Check className="size-3.5 text-success" /> : <Link2 className="size-3.5" />}
       <span className={status === "ok" ? "text-success" : status === "fail" ? "text-destructive" : ""}>{label}</span>
     </Button>
@@ -354,7 +355,7 @@ export function App() {
   useEffect(() => {
     setUnauthorizedHandler(() => {
       // 已在登录页时，启动请求 /api/me 的 401 是预期状态，不显示「已过期」错误。
-      if (location.pathname !== LOGIN_PATH) gotoLogin("登录已过期，请重新登录。", false);
+      if (location.pathname !== LOGIN_PATH) gotoLogin(t("登录已过期，请重新登录。"), false);
     });
     let live = true;
     (async () => {
@@ -564,6 +565,8 @@ export function App() {
   const [title, desc] = PAGE_META[page];
   // 角色以服务端 /api/me 为准；服务端仍会拒绝越权写操作，这里只决定看得到什么。
   const operator = me?.role === "operator";
+  const roleLabel =
+    me?.role === "admin" ? t("平台管理员") : me?.role === "operator" ? t("只读运营") : me?.role_label;
   const blocked = operator && ADMIN_NAV.includes(page);
   const visibleGroups = NAV_GROUPS.filter((group) => !group.adminOnly || !operator);
   const range = TIME_RANGES.find((r) => r.days === days) || TIME_RANGES[2];
@@ -598,7 +601,7 @@ export function App() {
           账号入口留在侧栏左下角——管理后台的惯例位置，不随顶栏走。 */}
       <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4">
         <div className="flex min-w-0 items-center gap-2.5">
-          <Button variant="ghost" size="sm" className="lg:hidden" aria-label="打开导航" onClick={() => setNavOpen(true)}>
+          <Button variant="ghost" size="sm" className="lg:hidden" aria-label={t("打开导航")} onClick={() => setNavOpen(true)}>
             <Menu className="size-4" />
           </Button>
           <svg className="size-6 shrink-0 text-sidebar-primary" viewBox="0 0 80 80" aria-hidden="true">
@@ -645,7 +648,7 @@ export function App() {
             );
           })}
         </nav>
-        <UserMenu user={me?.entry === "demo" ? "演示用户" : (me?.user ?? "")} roleLabel={me?.role_label} theme={theme} onTheme={setTheme} />
+        <UserMenu user={me?.entry === "demo" ? t("演示用户") : (me?.user ?? "")} roleLabel={roleLabel} theme={theme} onTheme={setTheme} />
       </aside>
       {/* scrollbar-gutter: stable：内容超高的页面会出现 15px 经典滚动条，
           导致卡片宽度在 1137 / 1152 之间跳变、切页时整页左右抖动。
@@ -660,7 +663,7 @@ export function App() {
                 <p className="mt-1 text-label text-muted-foreground">
                   {desc ? <span>{desc}</span> : null}
                   {desc && showStatsTime && dataAt ? <span> · </span> : null}
-                  {showStatsTime && dataAt ? <span title="数据更新时间">数据截至 {fmtClock(dataAt)}</span> : null}
+                  {showStatsTime && dataAt ? <span title={t("数据更新时间")}>{t("数据截至 {time}", { time: fmtClock(dataAt) })}</span> : null}
                   {/* 时区标签按上游写法：用 Intl 的 shortOffset 格式化成「GMT+8」，
                       文案与上游 timezone_and_updated 一致（「{tz} · 更新于 {time}」）。
                       统计窗口按上海自然日折算而非滚动 24 小时，必须告知读者折日基准。 */}
@@ -680,9 +683,9 @@ export function App() {
                     onSquadChange={(value) => changeReportFilter("squad_id", value)}
                   />
                   {projectId || squadId ? (
-                    <Button variant="ghost" size="md" onClick={clearReportFilters} aria-label="清除模块和归属筛选" title="清除模块和归属筛选">
+                    <Button variant="ghost" size="md" onClick={clearReportFilters} aria-label={t("清除模块和归属筛选")} title={t("清除模块和归属筛选")}>
                       <X className="size-3.5" />
-                      清除筛选
+                      {t("清除筛选")}
                     </Button>
                   ) : null}
                 </>
@@ -732,11 +735,11 @@ export function App() {
                     onChange={(e) => setAutoRefresh(e.target.checked)}
                     className="size-3.5 accent-foreground"
                   />
-                  自动刷新
+                  {t("自动刷新")}
                 </label>
               ) : null}
               <CopyLinkButton />
-              <Button variant="ghost" size="md" onClick={refresh} aria-label="刷新" title="刷新">
+              <Button variant="ghost" size="md" onClick={refresh} aria-label={t("刷新")} title={t("刷新")}>
                 <RefreshCw className="size-3.5" />
               </Button>
             </div>
@@ -761,11 +764,11 @@ export function App() {
           {page === "stats" ? (
             <div className="space-y-4">
               <Tabs
-                label="统计视图"
+                label={t("统计视图")}
                 value={statsTab}
                 options={[
-                  ["usage", "用量"],
-                  ["errors", "错误"],
+                  ["usage", t("用量")],
+                  ["errors", t("错误")],
                 ]}
                 onChange={changeStatsTab}
               />
@@ -782,16 +785,16 @@ export function App() {
           {blocked ? (
             <div className="mx-auto max-w-xl rounded-2xl bg-card px-6 py-10 text-center">
               <ShieldCheck className="mx-auto size-8 text-muted-foreground" aria-hidden="true" />
-              <h2 className="mt-3 text-title-sm font-semibold">这个页面需要平台管理员权限</h2>
+              <h2 className="mt-3 text-title-sm font-semibold">{t("这个页面需要平台管理员权限")}</h2>
               <p className="mt-2 text-body text-muted-foreground">
-                当前账号为只读运营，仅可查看数据。如需管理权限，请联系平台管理员。
+                {t("当前账号为只读运营，仅可查看数据。如需管理权限，请联系平台管理员。")}
               </p>
               <button
                 type="button"
                 className={btnClass("outline", "md")}
                 onClick={() => goto("overview")}
               >
-                回到总览
+                {t("回到总览")}
               </button>
             </div>
           ) : null}

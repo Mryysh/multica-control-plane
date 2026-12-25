@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useState } from "react";
 import { ChevronDown, Download } from "lucide-react";
 import { fmtNum } from "../lib/format";
@@ -58,13 +59,13 @@ export function Pager({
   }
 
   return (
-    <nav aria-label="分页" className="mt-4 flex flex-wrap items-center justify-between gap-3 text-caption text-muted-foreground">
-      <span>共 {fmtNum(total)} 条数据</span>
+    <nav aria-label={t("分页")} className="mt-4 flex flex-wrap items-center justify-between gap-3 text-caption text-muted-foreground">
+      <span>{t("共 {total} 条数据", { total: fmtNum(total) })}</span>
       <div className="flex flex-wrap items-center gap-2">
         {onExport ? (
           <Button variant="primary" size="md" onClick={onExport}>
             <Download className="size-3.5" />
-            导出 CSV
+            {t("导出 CSV")}
           </Button>
         ) : null}
         {onPageSize ? (
@@ -76,7 +77,7 @@ export function Pager({
               aria-expanded={sizeOpen}
               onClick={() => setSizeOpen(!sizeOpen)}
             >
-              {pageSize} 条/页
+              {t("{n} 条/页", { n: pageSize })}
               <ChevronDown className={cn("size-3.5 transition-transform", sizeOpen && "rotate-180")} />
             </Button>
             {sizeOpen ? (
@@ -94,7 +95,7 @@ export function Pager({
                       setSizeOpen(false);
                     }}
                   >
-                    {n} 条/页
+                    {t("{n} 条/页", { n })}
                   </button>
                 ))}
               </div>
@@ -104,7 +105,7 @@ export function Pager({
         {pages > 1 ? (
           <>
             <div className="flex items-center gap-1">
-              <button type="button" className={btn} disabled={cur <= 1} aria-label="上一页" onClick={() => onPage(cur - 1)}>
+              <button type="button" className={btn} disabled={cur <= 1} aria-label={t("上一页")} onClick={() => onPage(cur - 1)}>
                 ‹
               </button>
               {pageItems(cur, pages).map((it, i) =>
@@ -127,16 +128,16 @@ export function Pager({
                   </button>
                 ),
               )}
-              <button type="button" className={btn} disabled={cur >= pages} aria-label="下一页" onClick={() => onPage(cur + 1)}>
+              <button type="button" className={btn} disabled={cur >= pages} aria-label={t("下一页")} onClick={() => onPage(cur + 1)}>
                 ›
               </button>
             </div>
             <span className="flex items-center gap-1">
-              跳至
+              {t("跳至")}
               <input
                 value={jump}
                 inputMode="numeric"
-                aria-label="跳至页码"
+                aria-label={t("跳至页码")}
                 className="h-8 w-10 rounded-md border border-surface-border bg-card text-center text-label tabular-nums outline-none focus:ring-2 focus:ring-ring"
                 onChange={(e) => setJump(e.target.value)}
                 onKeyDown={(e) => {
@@ -144,7 +145,7 @@ export function Pager({
                 }}
                 onBlur={() => (jump ? goto(jump) : undefined)}
               />
-              / {pages} 页
+              {t("/ {pages} 页", { pages })}
             </span>
           </>
         ) : null}

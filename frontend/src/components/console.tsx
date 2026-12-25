@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Info, X } from "lucide-react";
@@ -60,7 +61,7 @@ export function Modal({
               <button
                 type="button"
                 className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-                aria-label="关闭"
+                aria-label={t("关闭")}
               >
                 <X className="size-4" />
               </button>

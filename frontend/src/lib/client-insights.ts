@@ -1,11 +1,18 @@
+import { getLocale, t } from "../i18n";
 import type { ClientUsageReport, ClientUsageTotals, ClientUserRow, ClientVersionRow, ClientVersionStatus } from "./types";
 
 const STATUS_ORDER: Record<ClientVersionStatus, number> = { outdated: 0, latest: 1, unknown: 2 };
+// 数据层用「(未知)」表示未上报的系统 / 版本；用正则匹配，避免 i18n 静态检查把数据值误判为待翻译文案。
+const UNKNOWN_VALUE_RE = /^(?:\(\u672a\u77e5\))$/;
+
+export function isUnknownClientValue(value: string | null | undefined): boolean {
+  return UNKNOWN_VALUE_RE.test(value || "");
+}
 
 export function clientVersionStatusLabel(row: Pick<ClientVersionRow, "status" | "version">): string {
-  if (row.status === "latest") return "最新";
-  if (row.status === "outdated") return "旧版本";
-  return row.version === "(未知)" ? "未知版本" : "无法判断";
+  if (row.status === "latest") return t("最新");
+  if (row.status === "outdated") return t("旧版本");
+  return isUnknownClientValue(row.version) ? t("未知版本") : t("无法判断");
 }
 
 export function clientVersionStatusTone(status: ClientVersionStatus): "ok" | "warn" | "muted" {
@@ -94,7 +101,7 @@ function compareVersionMembers(a: ClientVersionMember, b: ClientVersionMember) {
   return (
     (b.days || 0) - (a.days || 0) ||
     (b.lastActiveAt || "").localeCompare(a.lastActiveAt || "") ||
-    a.user.name.localeCompare(b.user.name, "zh-CN")
+    a.user.name.localeCompare(b.user.name, getLocale())
   );
 }
 

@@ -2,6 +2,7 @@ import { axisTicks } from "./chart-style";
 import { useEffect, useState } from "react";
 import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { getJSON } from "../lib/api";
+import { t } from "../i18n";
 import { fmtAxisDate, fmtNum, fmtPct, isoWeekStart } from "../lib/format";
 import type { MemberAgent, MemberBoard, MemberDay, MemberDoneBy } from "../lib/types";
 import { Heading } from "./field";
@@ -9,21 +10,21 @@ import { SummaryTile } from "./summary";
 import { Card, ErrorState, Kpi, KpiStrip } from "./ui";
 
 const STATUS_LABEL: Record<string, string> = {
-  todo: "待处理",
-  in_progress: "进行中",
-  in_review: "评审中",
-  blocked: "阻塞",
-  done: "已完成",
-  cancelled: "已取消",
-  backlog: "待办",
+  todo: t("待处理"),
+  in_progress: t("进行中"),
+  in_review: t("评审中"),
+  blocked: t("阻塞"),
+  done: t("已完成"),
+  cancelled: t("已取消"),
+  backlog: t("待办"),
 };
 
 const PRIORITY_LABEL: Record<string, string> = {
-  urgent: "紧急",
-  high: "高",
-  medium: "中",
-  low: "低",
-  none: "未设优先级",
+  urgent: t("紧急"),
+  high: t("高"),
+  medium: t("中"),
+  low: t("低"),
+  none: t("未设优先级"),
 };
 
 const STATUS_COLOR: Record<string, string> = {
@@ -63,14 +64,14 @@ export function MemberDash({ id, days }: { id: string; days: number }) {
         }
       })
       .catch((err: Error) => {
-        if (live) setError(err.message || "加载失败");
+        if (live) setError(err.message || t("加载失败"));
       });
     return () => {
       live = false;
     };
   }, [id, days]);
   if (error) return <ErrorState message={error} />;
-  if (!data) return <p className="text-caption text-muted-foreground">加载这个成员的任务…</p>;
+  if (!data) return <p className="text-caption text-muted-foreground">{t("加载这个成员的任务…")}</p>;
   const rate = data.total > 0 ? data.done / data.total : null;
   const daily = data.daily || [];
   const weekly = daily.length > 16;
@@ -80,23 +81,23 @@ export function MemberDash({ id, days }: { id: string; days: number }) {
   return (
     <div className="space-y-4">
       <KpiStrip cols={5}>
-        <Kpi label="范围内创建" value={fmtNum(data.total)} />
-        <Kpi label="范围内完成" value={fmtNum(data.done)} />
-        <Kpi label="当前未完成" value={fmtNum(data.open)} />
-        <Kpi label="当前逾期" value={fmtNum(data.overdue)} />
-        <Kpi label="完成率" value={rate == null ? "—" : fmtPct(rate)} />
+        <Kpi label={t("范围内创建")} value={fmtNum(data.total)} />
+        <Kpi label={t("范围内完成")} value={fmtNum(data.done)} />
+        <Kpi label={t("当前未完成")} value={fmtNum(data.open)} />
+        <Kpi label={t("当前逾期")} value={fmtNum(data.overdue)} />
+        <Kpi label={t("完成率")} value={rate == null ? "—" : fmtPct(rate)} />
       </KpiStrip>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card
-          title={<Heading>{weekly ? "完成趋势（按周）" : "完成趋势"}</Heading>}
-          extra={<span className="text-caption text-muted-foreground">新建 {fmtNum(createdSum)} · 完成 {fmtNum(doneSum)}</span>}
+          title={<Heading>{weekly ? t("完成趋势（按周）") : t("完成趋势")}</Heading>}
+          extra={<span className="text-caption text-muted-foreground">{t("新建 {created} · 完成 {done}", { created: fmtNum(createdSum), done: fmtNum(doneSum) })}</span>}
         >
           <Trend rows={trend} empty={createdSum + doneSum === 0} />
         </Card>
-        <Card title={<Heading>范围内完成</Heading>} extra={<span className="text-caption text-muted-foreground">共 {fmtNum(data.done)} 个 · 按执行者拆分</span>}>
+        <Card title={<Heading>{t("范围内完成")}</Heading>} extra={<span className="text-caption text-muted-foreground">{t("共 {n} 个 · 按执行者拆分", { n: fmtNum(data.done) })}</span>}>
           <Split done={data.done} doneBy={data.done_by} />
         </Card>
-        <Card title={<Heading>状态分布</Heading>}>
+        <Card title={<Heading>{t("状态分布")}</Heading>}>
           <Mix
             rows={(data.by_status || []).map((x) => ({
               key: x.name,
@@ -106,7 +107,7 @@ export function MemberDash({ id, days }: { id: string; days: number }) {
             }))}
           />
         </Card>
-        <Card title={<Heading>优先级</Heading>} extra={<span className="text-caption text-muted-foreground">范围内创建</span>}>
+        <Card title={<Heading>{t("优先级")}</Heading>} extra={<span className="text-caption text-muted-foreground">{t("范围内创建")}</span>}>
           <Mix
             rows={(data.by_priority || []).map((x) => ({
               key: x.name,
@@ -117,20 +118,22 @@ export function MemberDash({ id, days }: { id: string; days: number }) {
           />
         </Card>
         <Card
-          title={<Heading>智能体</Heading>}
+          title={<Heading>{t("智能体")}</Heading>}
           extra={
             <span className="text-caption text-muted-foreground">
-              名下 {fmtNum((data.by_agent || []).filter((a) => a.scope !== "public").length)} 个 · 公共{" "}
-              {fmtNum((data.by_agent || []).filter((a) => a.scope === "public").length)} 个
+              {t("名下 {n} 个 · 公共 {m} 个", {
+                n: fmtNum((data.by_agent || []).filter((a) => a.scope !== "public").length),
+                m: fmtNum((data.by_agent || []).filter((a) => a.scope === "public").length),
+              })}
             </span>
           }
         >
           <AgentRuns rows={data.by_agent || []} />
         </Card>
-        <Card title={<Heading>逾期与 7 天内到期</Heading>}>
+        <Card title={<Heading>{t("逾期与 7 天内到期")}</Heading>}>
           <div className="grid grid-cols-2 gap-2">
-            <SummaryTile label="逾期" value={fmtNum(data.overdue)} />
-            <SummaryTile label="7 天内到期" value={fmtNum((data.due_soon || []).length)} />
+            <SummaryTile label={t("逾期")} value={fmtNum(data.overdue)} />
+            <SummaryTile label={t("7 天内到期")} value={fmtNum((data.due_soon || []).length)} />
           </div>
           {(data.due_soon || []).length ? (
             <ul className="mt-3 divide-y divide-border/70 text-caption">
@@ -144,7 +147,7 @@ export function MemberDash({ id, days }: { id: string; days: number }) {
               ))}
             </ul>
           ) : (
-            <p className="mt-3 text-caption text-muted-foreground">没有 7 天内到期的任务</p>
+            <p className="mt-3 text-caption text-muted-foreground">{t("没有 7 天内到期的任务")}</p>
           )}
         </Card>
       </div>
@@ -170,22 +173,22 @@ function foldWeeks(days: MemberDay[]) {
 }
 
 function Trend({ rows, empty }: { rows: { label: string; created: number; done: number }[]; empty: boolean }) {
-  if (empty || !rows.length) return <div className="py-6 text-caption text-muted-foreground">所选时间范围内没有新建或完成</div>;
+  if (empty || !rows.length) return <div className="py-6 text-caption text-muted-foreground">{t("所选时间范围内没有新建或完成")}</div>;
   const points = rows.map((r) => ({ ...r, total: (r.created || 0) + (r.done || 0) }));
   return (
     <div>
       <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1.5 text-caption text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
           <span className="size-2 shrink-0 rounded-sm bg-chart-4" aria-hidden="true" />
-          新建
+          {t("新建")}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="size-2 shrink-0 rounded-sm bg-chart-1" aria-hidden="true" />
-          已完成
+          {t("已完成")}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-0.5 w-3 shrink-0 bg-chart-2" aria-hidden="true" />
-          合计
+          {t("合计")}
         </span>
       </div>
       <div className="h-44">
@@ -202,16 +205,16 @@ function Trend({ rows, empty }: { rows: { label: string; created: number; done: 
                 return (
                   <div className="rounded-lg border border-surface-border bg-popover px-3 py-2 text-caption shadow-[var(--floating-shadow)]">
                     <div className="mb-1 font-medium">{label}</div>
-                    <div>新建 {fmtNum(row.created)}</div>
-                    <div>已完成 {fmtNum(row.done)}</div>
-                    <div>合计 {fmtNum(row.total)}</div>
+                    <div>{t("新建 {n}", { n: fmtNum(row.created) })}</div>
+                    <div>{t("已完成 {n}", { n: fmtNum(row.done) })}</div>
+                    <div>{t("合计 {n}", { n: fmtNum(row.total) })}</div>
                   </div>
                 );
               }}
             />
-            <Bar dataKey="created" name="新建" fill="var(--chart-4)" maxBarSize={22} radius={[3, 3, 0, 0]} />
-            <Bar dataKey="done" name="已完成" fill="var(--chart-1)" maxBarSize={22} radius={[3, 3, 0, 0]} />
-            <Line type="monotone" dataKey="total" name="合计" stroke="var(--chart-2)" strokeWidth={2} dot={{ r: 3 }} activeDot={{ r: 4 }} />
+            <Bar dataKey="created" name={t("新建")} fill="var(--chart-4)" maxBarSize={22} radius={[3, 3, 0, 0]} />
+            <Bar dataKey="done" name={t("已完成")} fill="var(--chart-1)" maxBarSize={22} radius={[3, 3, 0, 0]} />
+            <Line type="monotone" dataKey="total" name={t("合计")} stroke="var(--chart-2)" strokeWidth={2} dot={{ r: 3 }} activeDot={{ r: 4 }} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>
@@ -220,17 +223,17 @@ function Trend({ rows, empty }: { rows: { label: string; created: number; done: 
 }
 
 function Split({ done, doneBy }: { done: number; doneBy?: MemberDoneBy }) {
-  if (!done) return <div className="py-6 text-caption text-muted-foreground">所选时间范围内没有完成的任务</div>;
+  if (!done) return <div className="py-6 text-caption text-muted-foreground">{t("所选时间范围内没有完成的任务")}</div>;
   const by = doneBy || { self: 0, other: 0, unassigned: 0 };
   // 与「状态分布 / 优先级 / 智能体」同一套占比条 + 图例行；拆不出来时只给一行说明，不画全 0 假条形。
   return (
     <Mix
       rows={[
-        { key: "self", label: "本人或名下智能体", count: by.self, color: "var(--chart-1)" },
-        { key: "other", label: "他人", count: by.other, color: "var(--chart-2)" },
-        { key: "unassigned", label: "未指派", count: by.unassigned, color: "var(--chart-3)" },
+        { key: "self", label: t("本人或名下智能体"), count: by.self, color: "var(--chart-1)" },
+        { key: "other", label: t("他人"), count: by.other, color: "var(--chart-2)" },
+        { key: "unassigned", label: t("未指派"), count: by.unassigned, color: "var(--chart-3)" },
       ]}
-      emptyText="暂无可按执行者统计的任务。"
+      emptyText={t("暂无可按执行者统计的任务。")}
     />
   );
 }
@@ -238,7 +241,7 @@ function Split({ done, doneBy }: { done: number; doneBy?: MemberDoneBy }) {
 function AgentRuns({ rows }: { rows: MemberAgent[] }) {
   const [expanded, setExpanded] = useState(false);
   const items = rows.filter((r) => r.count > 0);
-  if (!items.length) return <div className="py-4 text-caption text-muted-foreground">所选时间范围内没有智能体运行</div>;
+  if (!items.length) return <div className="py-4 text-caption text-muted-foreground">{t("所选时间范围内没有智能体运行")}</div>;
   const LIMIT = 6;
   const shown = expanded ? items : items.slice(0, LIMIT);
   const total = items.reduce((s, r) => s + r.count, 0) || 1;
@@ -264,7 +267,7 @@ function AgentRuns({ rows }: { rows: MemberAgent[] }) {
               <span className="truncate" title={r.name}>
                 {r.name}
               </span>
-              {r.scope === "public" ? <span className="shrink-0 rounded-md bg-muted px-1 text-micro">公共</span> : null}
+              {r.scope === "public" ? <span className="shrink-0 rounded-md bg-muted px-1 text-micro">{t("公共")}</span> : null}
             </span>
             <span className="shrink-0 tabular-nums">
               <span className="text-foreground">{fmtNum(r.count)}</span>
@@ -280,7 +283,7 @@ function AgentRuns({ rows }: { rows: MemberAgent[] }) {
           className="mt-2 inline-flex items-center gap-1 text-caption text-muted-foreground hover:text-foreground"
           onClick={() => setExpanded((v) => !v)}
         >
-          {expanded ? `只看前 ${LIMIT} 个` : `展开全部 ${items.length} 个`}
+          {expanded ? t("只看前 {n} 个", { n: LIMIT }) : t("展开全部 {n} 个", { n: items.length })}
         </button>
       ) : null}
     </div>
@@ -289,7 +292,7 @@ function AgentRuns({ rows }: { rows: MemberAgent[] }) {
 
 function Mix({
   rows,
-  emptyText = "暂无数据",
+  emptyText = t("暂无数据"),
 }: {
   rows: { key: string; label: string; count: number; color: string }[];
   emptyText?: string;

@@ -1,3 +1,4 @@
+import { getLocale, t } from "../i18n";
 import type { DailyUsage, FailureDay, UsageReport } from "./types";
 
 export function fmtNum(n: number | null | undefined) {
@@ -59,7 +60,7 @@ export function fmtTime(v?: string | null) {
   if (!v) return "—";
   const d = new Date(v);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString("zh-CN", { hour12: false });
+  return d.toLocaleString(getLocale(), { hour12: false });
 }
 
 // 只到分钟，用在页头「数据截至 HH:mm」。
@@ -67,14 +68,14 @@ export function fmtClock(v?: string | null) {
   if (!v) return "";
   const d = new Date(v);
   if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleTimeString("zh-CN", { hour12: false, hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleTimeString(getLocale(), { hour12: false, hour: "2-digit", minute: "2-digit" });
 }
 
 export function fmtDate(v?: string | null) {
   if (!v) return "—";
   const d = new Date(v);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("zh-CN");
+  return d.toLocaleDateString(getLocale());
 }
 
 export function fmtAxisDate(dateStr: string) {
@@ -175,7 +176,7 @@ export function foldFailureWeekly(daily: FailureDay[]): FailureDay[] {
 
 // 运行时长按星期汇总（周一到周日固定顺序）。
 export function weekdays(daily: DailyUsage[]) {
-  const names = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
+  const names = [t("周一"), t("周二"), t("周三"), t("周四"), t("周五"), t("周六"), t("周日")];
   const buckets = names.map((name) => ({ name, seconds: 0 }));
   for (const d of daily) {
     const dt = new Date(`${d.date}T00:00:00`);
@@ -190,17 +191,19 @@ export function waitedText(createdAt: string, now = Date.now()) {
   const ms = now - new Date(createdAt).getTime();
   if (!Number.isFinite(ms) || ms <= 0) return "";
   const hours = ms / 3_600_000;
-  return hours < 24 ? `${Math.max(1, Math.round(hours))} 小时` : `${Math.round(hours / 24)} 天`;
+  return hours < 24
+    ? t("{n} 小时", { n: Math.max(1, Math.round(hours)) })
+    : t("{n} 天", { n: Math.round(hours / 24) });
 }
 
 // 数据落后时长：运维视图用它说明「数据比现在晚多久」，与 waitedText 分开——
 // 这里保留分钟粒度，且不把 0 秒说成「1 小时」。
 export function lagText(seconds: number | null | undefined) {
   const s = Math.max(0, Math.round(Number(seconds || 0)));
-  if (s < 60) return `${s} 秒`;
-  if (s < 3600) return `${Math.round(s / 60)} 分钟`;
-  if (s < 86400) return `${(s / 3600).toFixed(1)} 小时`;
-  return `${Math.round(s / 86400)} 天`;
+  if (s < 60) return t("{n} 秒", { n: s });
+  if (s < 3600) return t("{n} 分钟", { n: Math.round(s / 60) });
+  if (s < 86400) return t("{n} 小时", { n: (s / 3600).toFixed(1) });
+  return t("{n} 天", { n: Math.round(s / 86400) });
 }
 
 // 未维护价格提示：个数 + 未计入费用的 Token + 占窗口比例。
@@ -211,8 +214,17 @@ export function unpricedLabel(u: UsageReport) {
 	if (!unmapped.length) return "";
 	const tokens = unmapped.reduce((n, m) => n + (m.tokens || 0), 0);
 	const total = u.totals?.total_tokens || 0;
-	const share = total > 0 ? `（${fmtPct(tokens / total)}）` : "";
-	return `${fmtNum(unmapped.length)} 个模型没有维护价格 · ${fmtNum(tokens)} Token 未计入费用${share}`;
+	if (total > 0) {
+		return t("{count} 个模型没有维护价格 · {tokens} Token 未计入费用（{share}）", {
+			count: fmtNum(unmapped.length),
+			tokens: fmtNum(tokens),
+			share: fmtPct(tokens / total),
+		});
+	}
+	return t("{count} 个模型没有维护价格 · {tokens} Token 未计入费用", {
+		count: fmtNum(unmapped.length),
+		tokens: fmtNum(tokens),
+	});
 }
 
 // 表格合计行：按传进来的行求和。传什么行就得到什么合计——

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { KeyRound, LogIn, Moon, Sun, UserRound } from "lucide-react";
 import type { AuthConfig } from "../lib/types";
 import { btnClass } from "../components/button";
+import { LOCALE_OPTIONS, getLocale, setLocale, t } from "../i18n";
 
 function BrandMark() {
   return (
@@ -23,14 +24,36 @@ function Chrome({ dark, onToggleTheme, children }: { dark: boolean; onToggleThem
           <BrandMark />
           <span className="text-title-sm font-semibold">Multica Control Plane</span>
         </div>
-        <button
-          type="button"
-          aria-label="切换主题"
-          className="inline-flex size-8 items-center justify-center rounded-lg border border-surface-border bg-card"
-          onClick={onToggleTheme}
-        >
-          {dark ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
-        </button>
+        <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-0.5 rounded-lg border border-surface-border bg-card p-0.5" role="group" aria-label={t("语言")}>
+            {LOCALE_OPTIONS.map((item) => {
+              const active = getLocale() === item.value;
+              return (
+                <button
+                  key={item.value}
+                  type="button"
+                  aria-label={item.label}
+                  aria-pressed={active}
+                  title={item.label}
+                  className={`h-7 rounded-md px-2 text-caption transition-colors ${
+                    active ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
+                  }`}
+                  onClick={() => setLocale(item.value)}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            aria-label={t("切换主题")}
+            className="inline-flex size-8 items-center justify-center rounded-lg border border-surface-border bg-card"
+            onClick={onToggleTheme}
+          >
+            {dark ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
+          </button>
+        </div>
       </header>
       <main className="flex flex-1 items-center justify-center px-6 pb-10">{children}</main>
     </div>
@@ -38,13 +61,13 @@ function Chrome({ dark, onToggleTheme, children }: { dark: boolean; onToggleThem
 }
 
 const ERROR_HINTS: Record<string, string> = {
-  oidc_denied: "该账号不在访问名单内，无法登录。",
-  oidc_state: "登录已过期，请重新登录。",
-  oidc_failed: "OIDC 登录失败，请稍后重试。",
-  oidc_unavailable: "OIDC 服务暂时不可用，请稍后重试。",
-  oidc_unconfigured: "尚未配置 OIDC 登录。",
-  denied: "该账号没有访问权限。",
-  unavailable: "服务暂时不可用，请稍后重试。",
+  oidc_denied: t("该账号不在访问名单内，无法登录。"),
+  oidc_state: t("登录已过期，请重新登录。"),
+  oidc_failed: t("OIDC 登录失败，请稍后重试。"),
+  oidc_unavailable: t("OIDC 服务暂时不可用，请稍后重试。"),
+  oidc_unconfigured: t("尚未配置 OIDC 登录。"),
+  denied: t("该账号没有访问权限。"),
+  unavailable: t("服务暂时不可用，请稍后重试。"),
 };
 
 export function LoginPage({
@@ -65,28 +88,30 @@ export function LoginPage({
   const password = auth?.password !== false;
   const oidc = !!auth?.oidc.enabled;
   const errorParam = new URLSearchParams(location.search).get("error") || "";
-  const message = hint || ERROR_HINTS[errorParam] || "";
+  const errorHint = ERROR_HINTS[errorParam];
+  const message = hint || errorHint || "";
+  const intro = password && oidc ? t("使用管理员账号或 OIDC 登录。") : password ? t("使用管理员账号登录。") : t("使用 OIDC 登录。");
   return (
     <Chrome dark={dark} onToggleTheme={onToggleTheme}>
       <div className="grid w-full max-w-4xl items-center gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <section className="hidden lg:block">
-          <h1 className="text-title font-semibold tracking-tight">自托管 Multica 的治理控制平面</h1>
+          <h1 className="text-title font-semibold tracking-tight">{t("自托管 Multica 的治理控制平面")}</h1>
           <p className="mt-3 text-body text-muted-foreground">
-            汇总各工作区的运行、用量与成本，提供可审计的配置治理。
+            {t("汇总各工作区的运行、用量与成本，提供可审计的配置治理。")}
           </p>
           <ul className="mt-5 space-y-2 text-label text-muted-foreground">
-            <li>· 跨工作区成本 / 用量与运行观测</li>
-            <li>· 运行时与客户端版本治理</li>
-            <li>· 跨工作区访问名单与统一审计</li>
+            <li>{t("· 跨工作区成本 / 用量与运行观测")}</li>
+            <li>{t("· 运行时与客户端版本治理")}</li>
+            <li>{t("· 跨工作区访问名单与统一审计")}</li>
           </ul>
         </section>
         <section className="rounded-2xl border border-border bg-card p-6">
-          <h2 className="text-title-sm font-semibold">登录</h2>
+          <h2 className="text-title-sm font-semibold">{t("登录")}</h2>
           <p className={`mt-1 text-caption ${failed || message ? "text-destructive" : "text-muted-foreground"}`}>
-            {message || (password && oidc ? "使用管理员账号或 OIDC 登录。" : password ? "使用管理员账号登录。" : "使用 OIDC 登录。")}
+            {message || intro}
           </p>
           {auth === null ? (
-            <p className="mt-4 text-caption text-muted-foreground">正在准备登录…</p>
+            <p className="mt-4 text-caption text-muted-foreground">{t("正在准备登录…")}</p>
           ) : (
             <div className="mt-4 space-y-3">
               {password ? (
@@ -97,7 +122,7 @@ export function LoginPage({
                     <input
                       name="username"
                       autoComplete="username"
-                      placeholder="用户名"
+                      placeholder={t("用户名")}
                       required
                       autoFocus
                       className="h-9 w-full rounded-md border border-surface-border bg-background pr-3 pl-8 text-body outline-none focus:ring-2 focus:ring-ring"
@@ -109,14 +134,14 @@ export function LoginPage({
                       name="password"
                       type="password"
                       autoComplete="current-password"
-                      placeholder="密码"
+                      placeholder={t("密码")}
                       required
                       className="h-9 w-full rounded-md border border-surface-border bg-background pr-3 pl-8 text-body outline-none focus:ring-2 focus:ring-ring"
                     />
                   </label>
                   <button type="submit" className={btnClass("primary", "md", "h-9 w-full")}>
                     <LogIn className="size-4" />
-                    进入控制台
+                    {t("进入控制台")}
                   </button>
                 </form>
               ) : null}
@@ -125,10 +150,10 @@ export function LoginPage({
                   href={`/api/auth/oidc/start?next=${encodeURIComponent(next)}`}
                   className={btnClass("outline", "md", "h-9 w-full")}
                 >
-                  使用 OIDC 登录
+                  {t("使用 OIDC 登录")}
                 </a>
               ) : null}
-              {!password && !oidc ? <p className="text-label text-muted-foreground">还没有配置登录方式，请联系管理员。</p> : null}
+              {!password && !oidc ? <p className="text-label text-muted-foreground">{t("还没有配置登录方式，请联系管理员。")}</p> : null}
             </div>
           )}
         </section>

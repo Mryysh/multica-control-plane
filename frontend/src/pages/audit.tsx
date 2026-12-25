@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { Calendar } from "lucide-react";
 import { api } from "../lib/api";
+import { getLocale, t } from "../i18n";
 import { fmtNum } from "../lib/format";
 import { useLoad } from "../lib/useLoad";
 import { useUrlParam } from "../lib/url-state";
@@ -17,19 +18,19 @@ import { StatusBadge } from "../components/console";
 type AuditResult = "success" | "failed" | "denied" | "pending";
 type RangeKey = "1" | "7" | "30" | "90";
 const AUDIT_RANGE_OPTIONS: ReadonlyArray<readonly [RangeKey, string]> = [
-  ["1", "近 1 天"],
-  ["7", "近 7 天"],
-  ["30", "近 30 天"],
-  ["90", "近 90 天"],
+  ["1", t("近 1 天")],
+  ["7", t("近 7 天")],
+  ["30", t("近 30 天")],
+  ["90", t("近 90 天")],
 ];
 const AUDIT_RANGES: readonly RangeKey[] = AUDIT_RANGE_OPTIONS.map(([key]) => key);
 const AUDIT_RESULTS: readonly ("all" | AuditResult)[] = ["all", "success", "failed", "denied", "pending"];
 const AUDIT_RESULT_OPTIONS: Array<["all" | AuditResult, string]> = [
-  ["all", "全部"],
-  ["success", "成功"],
-  ["failed", "失败"],
-  ["denied", "拒绝"],
-  ["pending", "处理中"],
+  ["all", t("全部")],
+  ["success", t("成功")],
+  ["failed", t("失败")],
+  ["denied", t("拒绝")],
+  ["pending", t("处理中")],
 ];
 
 type ApiAuditItem = {
@@ -73,7 +74,7 @@ type AuditRow = {
 function formatTime(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat("zh-CN", {
+  return new Intl.DateTimeFormat(getLocale(), {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -91,22 +92,22 @@ function resultOf(value: string): AuditResult {
 }
 
 function ResultBadge({ result }: { result: AuditResult }) {
-  if (result === "success") return <StatusBadge tone="success">成功</StatusBadge>;
-  if (result === "denied") return <StatusBadge tone="warning">拒绝</StatusBadge>;
-  if (result === "pending") return <StatusBadge tone="info">处理中</StatusBadge>;
-  return <StatusBadge tone="danger">失败</StatusBadge>;
+  if (result === "success") return <StatusBadge tone="success">{t("成功")}</StatusBadge>;
+  if (result === "denied") return <StatusBadge tone="warning">{t("拒绝")}</StatusBadge>;
+  if (result === "pending") return <StatusBadge tone="info">{t("处理中")}</StatusBadge>;
+  return <StatusBadge tone="danger">{t("失败")}</StatusBadge>;
 }
 
 function sourceLabel(entry?: string) {
   switch (entry) {
     case "password":
-      return "账号密码";
+      return t("账号密码");
     case "oidc":
       return "OIDC";
     case "token":
-      return "访问令牌";
+      return t("访问令牌");
     case "demo":
-      return "演示";
+      return t("演示");
     default:
       return entry || "—";
   }
@@ -144,7 +145,7 @@ export function AuditPage({ tick = 0 }: { tick?: number }) {
     [data?.actions],
   );
   const actionOptions: SearchSelectOption[] = (data?.actions ?? []).map((item) => ({ value: item.code, label: item.label }));
-  const actionLabel = action === "all" ? "全部操作类型" : actionLabels.get(action) || action;
+  const actionLabel = action === "all" ? t("全部操作类型") : actionLabels.get(action) || action;
   const rangeLabel = (AUDIT_RANGE_OPTIONS.find(([key]) => key === range) ?? AUDIT_RANGE_OPTIONS[1])[1];
 
   const allRows = useMemo<AuditRow[]>(
@@ -171,10 +172,10 @@ export function AuditPage({ tick = 0 }: { tick?: number }) {
   const counts = data?.counts;
   const allCount = counts ? Object.values(counts).reduce((sum, n) => sum + n, 0) : (data?.total ?? 0);
   const summary = [
-    { key: "all" as const, label: "范围内记录", value: allCount, hint: "时间、类型与搜索条件内" },
-    { key: "success" as const, label: "成功", value: counts?.success ?? allRows.filter((row) => row.result === "success").length, hint: "已完成的操作" },
-    { key: "failed" as const, label: "失败", value: counts?.failed ?? allRows.filter((row) => row.result === "failed").length, hint: "未生效，已留痕" },
-    { key: "denied" as const, label: "拒绝", value: counts?.denied ?? allRows.filter((row) => row.result === "denied").length, hint: "越权或规则拒绝" },
+    { key: "all" as const, label: t("范围内记录"), value: allCount, hint: t("时间、类型与搜索条件内") },
+    { key: "success" as const, label: t("成功"), value: counts?.success ?? allRows.filter((row) => row.result === "success").length, hint: t("已完成的操作") },
+    { key: "failed" as const, label: t("失败"), value: counts?.failed ?? allRows.filter((row) => row.result === "failed").length, hint: t("未生效，已留痕") },
+    { key: "denied" as const, label: t("拒绝"), value: counts?.denied ?? allRows.filter((row) => row.result === "denied").length, hint: t("越权或规则拒绝") },
   ];
 
   async function exportAudit() {
@@ -183,46 +184,46 @@ export function AuditPage({ tick = 0 }: { tick?: number }) {
       const res = await fetch(`/api/audit/export?${filters.toString()}`, { credentials: "same-origin" });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        throw new Error((body as { error?: string }).error || "导出失败，请稍后重试。");
+        throw new Error((body as { error?: string }).error || t("导出失败，请稍后重试。"));
       }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `操作日志-${new Date().toISOString().slice(0, 10)}.csv`;
+      link.download = t("操作日志-{date}.csv", { date: new Date().toISOString().slice(0, 10) });
       link.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      setExportError((err as Error).message || "导出失败，请稍后重试。");
+      setExportError((err as Error).message || t("导出失败，请稍后重试。"));
     }
   }
 
   const cols: Col<AuditRow>[] = [
     {
       key: "action",
-      label: "操作", width: "12.5%",
+      label: t("操作"), width: "12.5%",
       
       cell: (row) => <span className="font-medium">{row.actionLabel}</span>,
     },
     {
       key: "target",
-      label: "操作内容", width: "20.5%",
+      label: t("操作内容"), width: "20.5%",
       
       cell: (row) => (
         <div>
           <div>{row.target}</div>
           <div className="text-caption text-muted-foreground">
-            {row.reason ? `原因：${row.reason}` : "未填写原因"}
+            {row.reason ? t("原因：{reason}", { reason: row.reason }) : t("未填写原因")}
           </div>
         </div>
       ),
     },
-    { key: "actor", label: "操作人", width: "15.6%",  cell: (row) => row.actor },
-    { key: "source", label: "操作入口", width: "10.5%",  cell: (row) => row.source },
-    { key: "ip", label: "IP 地址", width: "10.8%",  cell: (row) => <span className="font-mono text-caption">{row.ip}</span> },
+    { key: "actor", label: t("操作人"), width: "15.6%",  cell: (row) => row.actor },
+    { key: "source", label: t("操作入口"), width: "10.5%",  cell: (row) => row.source },
+    { key: "ip", label: t("IP 地址"), width: "10.8%",  cell: (row) => <span className="font-mono text-caption">{row.ip}</span> },
     // 各列宽度合计 100%；18% 放得下完整时间「2026/12/07 09:15:10」。
-    { key: "at", label: "操作时间", width: "18%", sort: (row) => row.at, cell: (row) => <span className="whitespace-nowrap">{formatTime(row.at)}</span> },
-    { key: "result", label: "结果", width: "12.1%",  cell: (row) => <ResultBadge result={row.result} /> },
+    { key: "at", label: t("操作时间"), width: "18%", sort: (row) => row.at, cell: (row) => <span className="whitespace-nowrap">{formatTime(row.at)}</span> },
+    { key: "result", label: t("结果"), width: "12.1%",  cell: (row) => <ResultBadge result={row.result} /> },
   ];
 
   if (!data && loading) return <Skeleton cards={0} />;
@@ -232,7 +233,7 @@ export function AuditPage({ tick = 0 }: { tick?: number }) {
 
   return (
     <div className="space-y-4">
-      {error ? <Note tone="danger">刷新失败：{error}</Note> : null}
+      {error ? <Note tone="danger">{t("刷新失败：{error}", { error })}</Note> : null}
       {exportError ? <Note tone="danger">{exportError}</Note> : null}
       <LoadingBar active={loading} />
 
@@ -252,8 +253,8 @@ export function AuditPage({ tick = 0 }: { tick?: number }) {
         ))}
       </KpiStrip>
       <TableCard
-        title={<Heading>操作日志</Heading>}
-        extra={<span className="text-caption text-muted-foreground">共 {fmtNum(data?.total ?? 0)} 条</span>}
+        title={<Heading>{t("操作日志")}</Heading>}
+        extra={<span className="text-caption text-muted-foreground">{t("共 {n} 条", { n: fmtNum(data?.total ?? 0) })}</span>}
         toolbar={
           <SearchBox
             value={query}
@@ -261,15 +262,15 @@ export function AuditPage({ tick = 0 }: { tick?: number }) {
               setQuery(value);
               setPage(1);
             }}
-            placeholder="搜索操作人 / 对象 / 请求编号"
+            placeholder={t("搜索操作人 / 对象 / 请求编号")}
           >
               <SearchSelect
-                ariaLabel="操作类型"
+                ariaLabel={t("操作类型")}
                 value={action}
                 valueLabel={actionLabel}
-                searchPlaceholder="搜索操作类型"
-                emptyText="没有匹配的操作类型"
-                pinnedOptions={[{ value: "all", label: "全部操作类型" }]}
+                searchPlaceholder={t("搜索操作类型")}
+                emptyText={t("没有匹配的操作类型")}
+                pinnedOptions={[{ value: "all", label: t("全部操作类型") }]}
                 options={actionOptions}
                 onChange={(value) => {
                   setAction(value);
@@ -277,7 +278,7 @@ export function AuditPage({ tick = 0 }: { tick?: number }) {
                 }}
               />
               <div className="flex items-center gap-2">
-                <span className="text-caption text-muted-foreground">结果</span>
+                <span className="text-caption text-muted-foreground">{t("结果")}</span>
                 <Seg<"all" | AuditResult>
                   value={result}
                   options={AUDIT_RESULT_OPTIONS}
@@ -289,7 +290,7 @@ export function AuditPage({ tick = 0 }: { tick?: number }) {
               </div>
               {/* 时间范围只有 4 个固定选项，用普通下拉（不带搜索框），并放在筛选组最后。 */}
               <SearchSelect
-                ariaLabel="时间范围"
+                ariaLabel={t("时间范围")}
                 value={range}
                 valueLabel={rangeLabel}
                 valueIcon={<Calendar className="size-3.5 text-muted-foreground" />}
@@ -306,7 +307,7 @@ export function AuditPage({ tick = 0 }: { tick?: number }) {
           rows={rows}
           cols={cols}
           rowKey={(row) => row.id}
-          rowActions={(row) => [{ label: "复制记录编号", value: row.id }]}
+          rowActions={(row) => [{ label: t("复制记录编号"), value: row.id }]}
           serverTotal={data?.total ?? 0}
           serverPage={page}
           serverPageSize={pageSize}
@@ -319,27 +320,27 @@ export function AuditPage({ tick = 0 }: { tick?: number }) {
           detail={(row) => (
             <div className="grid items-start gap-3 text-caption sm:grid-cols-2 lg:grid-cols-4">
               <div>
-                <div className="text-muted-foreground">真实操作人</div>
+                <div className="text-muted-foreground">{t("真实操作人")}</div>
                 <div className="mt-0.5 font-medium">{row.actor}</div>
               </div>
               <div>
-                <div className="text-muted-foreground">操作入口</div>
+                <div className="text-muted-foreground">{t("操作入口")}</div>
                 <div className="mt-0.5">{row.source}</div>
               </div>
               <div>
-                <div className="text-muted-foreground">请求编号</div>
+                <div className="text-muted-foreground">{t("请求编号")}</div>
                 <div className="mt-0.5 font-mono">{row.requestId}</div>
               </div>
               <div>
-                <div className="text-muted-foreground">结果</div>
+                <div className="text-muted-foreground">{t("结果")}</div>
                 <div className="mt-0.5">
                   <ResultBadge result={row.result} />
                 </div>
               </div>
               <div className="sm:col-span-2 lg:col-span-4">
-                <div className="text-muted-foreground">操作内容与结果</div>
+                <div className="text-muted-foreground">{t("操作内容与结果")}</div>
                 <div className="mt-0.5">
-                  {row.target}。{row.detail || "未提供额外详情"}
+                  {t("{target}。{detail}", { target: row.target, detail: row.detail || t("未提供额外详情") })}
                 </div>
               </div>
             </div>

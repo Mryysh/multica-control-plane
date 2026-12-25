@@ -1,4 +1,5 @@
 // 运行记录弹窗的费用走势数据：按开始时间升序排列，累计值逐次累加。
+import { getLocale, t } from "../i18n";
 import type { TaskRun } from "./types";
 
 export type RunCostModel = { model: string; cost: number };
@@ -22,11 +23,11 @@ export type RunGroupBy = "type" | "model" | "agent";
 export type RunChartRow = { idx: number; label: string; [key: string]: string | number };
 export type RunChartView = { labels: string[]; rows: RunChartRow[] };
 
-export const RUN_TYPE_LABELS = ["输入", "输出", "缓存读取", "缓存写入"] as const;
+export const RUN_TYPE_LABELS = [t("输入"), t("输出"), t("缓存读取"), t("缓存写入")] as const;
 
 function chartTimeLabel(value: string): string {
   const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return "未知时间";
+  if (Number.isNaN(d.getTime())) return t("未知时间");
   const mm = String(d.getMonth() + 1);
   const dd = String(d.getDate());
   const hh = String(d.getHours()).padStart(2, "0");
@@ -37,11 +38,11 @@ function chartTimeLabel(value: string): string {
 function modelCosts(run: TaskRun, total: number): RunCostModel[] {
   const costs = new Map<string, number>();
   for (const m of run.models || []) {
-    const name = m.model || "未上报模型";
+    const name = m.model || t("未上报模型");
     costs.set(name, (costs.get(name) || 0) + (Number(m.cost_usd) || 0));
   }
   if (!costs.size) {
-    return total > 0 ? [{ model: "未上报模型", cost: total }] : [];
+    return total > 0 ? [{ model: t("未上报模型"), cost: total }] : [];
   }
   const sum = Array.from(costs.values()).reduce((n, cost) => n + cost, 0);
   if (sum > 0 && Math.abs(total - sum) > 1e-9) {
@@ -79,7 +80,7 @@ export function buildRunCostSeries(runs: TaskRun[]): RunCostPoint[] {
       label: count > 1 ? base + " #" + count : base,
       started_at: run.started_at,
       status: run.status || "",
-      agent: run.agent || "未知智能体",
+      agent: run.agent || t("未知智能体"),
       input,
       output,
       cache_read: cacheRead,
@@ -94,16 +95,16 @@ export function buildRunCostSeries(runs: TaskRun[]): RunCostPoint[] {
 function pointSegments(point: RunCostPoint, groupBy: RunGroupBy): Array<[string, number]> {
   if (groupBy === "type") {
     return [
-      ["输入", point.input],
-      ["输出", point.output],
-      ["缓存读取", point.cache_read],
-      ["缓存写入", point.cache_write],
+      [t("输入"), point.input],
+      [t("输出"), point.output],
+      [t("缓存读取"), point.cache_read],
+      [t("缓存写入"), point.cache_write],
     ];
   }
   if (groupBy === "model") {
     return point.models.map((item) => [item.model, item.cost]);
   }
-  return [[point.agent || "未知智能体", point.total]];
+  return [[point.agent || t("未知智能体"), point.total]];
 }
 
 export type RunCumulativeRow = { idx: number; label: string; cumulative: number };
@@ -132,10 +133,10 @@ export function buildRunSeriesView(points: RunCostPoint[], groupBy: RunGroupBy):
       totals.set(name, (totals.get(name) || 0) + value);
     }
   }
-  const ordered = Array.from(totals.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "zh-CN"));
+  const ordered = Array.from(totals.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], getLocale()));
   const named = ordered.slice(0, 4).map(([name]) => name);
   const hasOther = ordered.length > 4;
-  const labels = hasOther ? [...named, "其他"] : named;
+  const labels = hasOther ? [...named, t("其他")] : named;
   const rows = points.map((point, idx) => {
     const row: RunChartRow = { idx, label: point.label };
     const values = new Map(pointSegments(point, groupBy));

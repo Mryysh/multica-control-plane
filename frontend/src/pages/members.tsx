@@ -1,4 +1,5 @@
 // 成员：人的产出列表，点开一行看这个人的任务。任务是 Multica 的 issue。
+import { getLocale, t } from "../i18n";
 import { getJSON } from "../lib/api";
 import { fmtDate, fmtNum, sum } from "../lib/format";
 import type { MemberRow } from "../lib/types";
@@ -10,6 +11,8 @@ import { TableCard } from "../components/section";
 import { PagedTable, type Col } from "../components/table";
 import { SearchBox, Kpi, KpiStrip, LoadingBar, Skeleton, ErrorState } from "../components/ui";
 import type { PageProps, SearchProps } from "./page-props";
+
+const LIST_SEP = getLocale() === "en" ? ", " : "、";
 
 export function MembersPage({ days, reload, noCache, query, onQuery }: PageProps & SearchProps) {
   const { data, error, loading, retry } = useLoad(`mb:${days}:${reload}:${noCache}`, (signal) =>
@@ -25,7 +28,7 @@ export function MembersPage({ days, reload, noCache, query, onQuery }: PageProps
   const cols: Col<MemberRow>[] = [
     {
       key: "name",
-      label: "成员",
+      label: t("成员"),
       width: "26.4%",
       cell: (m) => {
         const meta = [
@@ -46,32 +49,32 @@ export function MembersPage({ days, reload, noCache, query, onQuery }: PageProps
     },
     {
       key: "role",
-      label: "角色",
+      label: t("角色"),
       width: "26.2%",
       cell: (m) => {
         const bits = [
-          m.owner_seats ? `所有者${m.owner_seats > 1 ? ` ×${m.owner_seats}` : ""}` : "",
-          m.admin_seats ? `管理员${m.admin_seats > 1 ? ` ×${m.admin_seats}` : ""}` : "",
-          m.member_seats ? `成员${m.member_seats > 1 ? ` ×${m.member_seats}` : ""}` : "",
+          m.owner_seats ? (m.owner_seats > 1 ? t("所有者 ×{n}", { n: m.owner_seats }) : t("所有者")) : "",
+          m.admin_seats ? (m.admin_seats > 1 ? t("管理员 ×{n}", { n: m.admin_seats }) : t("管理员")) : "",
+          m.member_seats ? (m.member_seats > 1 ? t("成员 ×{n}", { n: m.member_seats }) : t("成员")) : "",
         ].filter(Boolean);
-        return bits.length ? bits.join(" · ") : "未加入";
+        return bits.length ? bits.join(" · ") : t("未加入");
       },
     },
     {
       key: "workspace_count",
-      label: "工作区",
+      label: t("工作区"),
       width: "12%",
       sort: (m) => m.workspace_count,
       align: "right",
       cell: (m) => {
         const names = m.workspace_names || [];
-        const shown = names.slice(0, 2).join("、") + (names.length > 2 ? ` +${names.length - 2}` : "");
+        const shown = names.slice(0, 2).join(LIST_SEP) + (names.length > 2 ? ` +${names.length - 2}` : "");
         return (
           <div>
             {fmtNum(m.workspace_count)}
             {/* 工作区名可能很长（「AI应用工程化落地推进小组」），不截断会撑破这一列。
                 完整名单在悬停提示里。 */}
-            <div title={names.join("、")}>
+            <div title={names.join(LIST_SEP)}>
               <Sub className="truncate">{shown}</Sub>
             </div>
           </div>
@@ -80,32 +83,32 @@ export function MembersPage({ days, reload, noCache, query, onQuery }: PageProps
     },
     {
       key: "issue_created",
-      label: "创建任务",
+      label: t("创建任务"),
       width: "13%",
       sort: (m) => m.issue_created,
       align: "right",
-      hint: "含名下智能体创建的任务。",
+      hint: t("含名下智能体创建的任务。"),
       cell: (m) => (
         <div>
           {fmtNum(m.issue_created)}
-          {m.issue_done ? <Sub>完成 {fmtNum(m.issue_done)}</Sub> : null}
+          {m.issue_done ? <Sub>{t("完成 {n}", { n: fmtNum(m.issue_done) })}</Sub> : null}
         </div>
       ),
     },
     {
       key: "task_count",
-      label: "智能体运行",
+      label: t("智能体运行"),
       width: "13%",
       sort: (m) => m.task_count,
       align: "right",
       cell: (m) => (
         <div>
           {fmtNum(m.task_count)}
-          {m.task_failed ? <Sub>失败 {fmtNum(m.task_failed)}</Sub> : null}
+          {m.task_failed ? <Sub>{t("失败 {n}", { n: fmtNum(m.task_failed) })}</Sub> : null}
         </div>
       ),
     },
-    { key: "active", label: "活跃", width: "9.4%",  cell: (m) => <Pill on={m.active} /> },
+    { key: "active", label: t("活跃"), width: "9.4%",  cell: (m) => <Pill on={m.active} /> },
   ];
   if (error) return <ErrorState message={error} onRetry={retry} />;
   if (!data) return <Skeleton />;
@@ -113,17 +116,17 @@ export function MembersPage({ days, reload, noCache, query, onQuery }: PageProps
     <div className="space-y-4">
       <LoadingBar active={loading} />
       <KpiStrip>
-        <Kpi label="成员" value={fmtNum(data.total)} hint={`${fmtNum(data.active)} 人在时间范围内有任务或运行`} />
-        <Kpi label="创建任务" value={fmtNum(data.issue_created)} hint={`完成 ${fmtNum(data.issue_done)}`} />
-        <Kpi label="智能体运行" value={fmtNum(data.tasks)} hint={data.task_failed ? `失败 ${fmtNum(data.task_failed)} 次` : "名下智能体的执行"} />
+        <Kpi label={t("成员")} value={fmtNum(data.total)} hint={t("{n} 人在时间范围内有任务或运行", { n: fmtNum(data.active) })} />
+        <Kpi label={t("创建任务")} value={fmtNum(data.issue_created)} hint={t("完成 {n}", { n: fmtNum(data.issue_done) })} />
+        <Kpi label={t("智能体运行")} value={fmtNum(data.tasks)} hint={data.task_failed ? t("失败 {n} 次", { n: fmtNum(data.task_failed) }) : t("名下智能体的执行")} />
       </KpiStrip>
       <TableCard
-        title={<Heading>成员列表</Heading>}
+        title={<Heading>{t("成员列表")}</Heading>}
         toolbar={
           <SearchBox
             value={q}
             onChange={onQuery}
-            placeholder="搜索用户 / 账号标识 / 邮箱 / 角色 / 工作区"
+            placeholder={t("搜索用户 / 账号标识 / 邮箱 / 角色 / 工作区")}
             total={items.length}
             shown={filtered.length}
           />
@@ -141,21 +144,21 @@ export function MembersPage({ days, reload, noCache, query, onQuery }: PageProps
             task_count: fmtNum(sum(filtered, (m) => m.task_count)),
           }}
           detail={(m) => <MemberDash id={m.id} days={days} />}
-          rowActions={(m) => [{ label: "复制用户 ID", value: m.id }, { label: "复制邮箱", value: m.email }]}
-          exportName="成员"
+          rowActions={(m) => [{ label: t("复制用户 ID"), value: m.id }, { label: t("复制邮箱"), value: m.email }]}
+          exportName={t("成员")}
           csv={(m) => [
             m.name,
             m.chinese_name || "",
             m.oa_account || "",
             m.email,
-            [m.owner_seats ? `所有者${m.owner_seats}` : "", m.admin_seats ? `管理员${m.admin_seats}` : "", m.member_seats ? `成员${m.member_seats}` : ""].filter(Boolean).join(" ") || "未加入",
+            [m.owner_seats ? t("所有者{n}", { n: m.owner_seats }) : "", m.admin_seats ? t("管理员{n}", { n: m.admin_seats }) : "", m.member_seats ? t("成员{n}", { n: m.member_seats }) : ""].filter(Boolean).join(" ") || t("未加入"),
             m.workspace_count,
             (m.workspace_names || []).join(" / "),
             m.issue_created,
             m.issue_done,
             m.task_count,
             m.task_failed,
-            m.active ? "活跃" : "静默",
+            m.active ? t("活跃") : t("静默"),
           ]}
         />
       </TableCard>

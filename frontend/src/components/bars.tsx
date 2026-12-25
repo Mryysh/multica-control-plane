@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { t } from "../i18n";
 
 export type BarItem = {
   key: string;
@@ -16,7 +17,7 @@ export type BarItem = {
 export function BarList({
   items,
   top,
-  empty = "暂无数据",
+  empty = t("暂无数据"),
   footer,
 }: {
   items: BarItem[];
@@ -64,7 +65,7 @@ export function BarList({
                 className="text-caption text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
                 onClick={() => setOpen(!open)}
               >
-                {open ? `只看前 ${top} 个` : "展开全部"}
+                {open ? t("只看前 {n} 个", { n: top ?? 0 }) : t("展开全部")}
               </button>
             </>
           ) : null}

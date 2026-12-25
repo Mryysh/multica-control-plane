@@ -1,4 +1,5 @@
 import type { TaskRun } from "./types";
+import { t } from "../i18n";
 
 // 运行时间线：按开始/结束时间把每次运行画成宽度与运行时长成比例的条，
 // 同一智能体归入同一泳道。纯数据函数单独测试，渲染层只负责定位与颜色。
@@ -133,7 +134,7 @@ export function buildRunTimeline(runs: TaskRun[]): RunTimeline {
   for (const item of items) {
     const { run, startMs, endMs } = item;
     const agentKey = run.agent_id || run.agent || "__unknown__";
-    const agentName = run.agent || "未知智能体";
+    const agentName = run.agent || t("未知智能体");
     let lane = lanesByKey.get(agentKey);
     if (!lane) {
       lane = { agentKey, agentName, bars: [] };

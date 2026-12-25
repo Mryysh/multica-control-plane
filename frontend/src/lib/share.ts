@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 // 占比/构成图的公共口径：定性类别色板与 Top-N 归并，避免各页自己拼颜色与百分比。
 
 /** 无序类别色：按序取 --dv-cat-1..10，不循环；超过色板范围用中性灰「其他」。 */
@@ -61,6 +62,6 @@ export function topWithOther<T>(
   const sorted = [...rows].filter((r) => valueOf(r) > 0).sort((a, b) => valueOf(b) - valueOf(a));
   const top = sorted.slice(0, n).map((row, i) => make(row, i));
   const rest = sorted.slice(n).reduce((sum, row) => sum + valueOf(row), 0);
-  if (rest > 0) top.push({ key: "__other__", label: "其他", value: rest, color: DV_OTHER });
+  if (rest > 0) top.push({ key: "__other__", label: t("其他"), value: rest, color: DV_OTHER });
   return top;
 }

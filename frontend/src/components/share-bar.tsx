@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { fmtNum } from "../lib/format";
 import { sharePercents, type ShareSegment } from "../lib/share";
 
@@ -21,11 +22,11 @@ export function ShareBar({
   if (!visibleIndexes.length || denom <= 0) return <div className={HEIGHT[size] + " w-full rounded-full bg-muted"} />;
   const pcts = sharePercents(segments.map((s) => s.value), denom);
   return (
-    <div className={HEIGHT[size] + " flex w-full overflow-hidden rounded-full bg-muted"} role="img" aria-label={label || "占比构成"}>
+    <div className={HEIGHT[size] + " flex w-full overflow-hidden rounded-full bg-muted"} role="img" aria-label={label || t("占比构成")}>
       {visibleIndexes.map(({ s, i }) => (
         <div
           key={s.key}
-          title={s.label + " " + fmtNum(s.value) + "（" + pcts[i] + "%）"}
+          title={t("{label} {value}（{pct}%）", { label: s.label, value: fmtNum(s.value), pct: pcts[i] })}
           style={{ width: (s.value / denom) * 100 + "%", background: s.color }}
         />
       ))}

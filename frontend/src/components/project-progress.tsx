@@ -4,6 +4,7 @@
 // 看板只读：不提供新建、指派等操作，行也不跳转到事项列表。
 import { useEffect, useState } from "react";
 import { User } from "lucide-react";
+import { t } from "../i18n";
 import { getJSON } from "../lib/api";
 import { fmtNum } from "../lib/format";
 import type {
@@ -33,23 +34,23 @@ function daysBetween(from: string, to: string) {
 
 function formatDay(date: string) {
   const d = new Date(dayValue(date));
-  return `${d.getUTCMonth() + 1}月${d.getUTCDate()}日`;
+  return t("{m}月{d}日", { m: d.getUTCMonth() + 1, d: d.getUTCDate() });
 }
 
 /** 进度摘要：百分比、两段条与图例。总览与模块页共用。 */
 export function ProgressSummary({ progress }: { progress: IssueProgress }) {
   const share = (n: number) => (progress.scope > 0 ? `${(n / progress.scope) * 100}%` : "0%");
   const legend = [
-    { key: "completed", label: "已完成", count: progress.completed, swatch: "bg-info" },
-    { key: "started", label: "进行中", count: progress.started, swatch: "bg-warning" },
-    { key: "unstarted", label: "未开始", count: progress.unstarted, swatch: "bg-muted-foreground/40" },
+    { key: "completed", label: t("已完成"), count: progress.completed, swatch: "bg-info" },
+    { key: "started", label: t("进行中"), count: progress.started, swatch: "bg-warning" },
+    { key: "unstarted", label: t("未开始"), count: progress.unstarted, swatch: "bg-muted-foreground/40" },
   ];
   return (
     <div className="space-y-2">
       <div className="flex items-baseline gap-2">
         <span className="text-kpi font-semibold tracking-tight tabular-nums">{progress.percent}%</span>
         <span className="text-caption text-muted-foreground">
-          {fmtNum(progress.scope)} 个任务中已完成 {fmtNum(progress.completed)} 个
+          {t("{scope} 个任务中已完成 {completed} 个", { scope: fmtNum(progress.scope), completed: fmtNum(progress.completed) })}
         </span>
       </div>
       <div className="flex h-2 overflow-hidden rounded-full bg-muted">
@@ -69,7 +70,7 @@ export function ProgressSummary({ progress }: { progress: IssueProgress }) {
         {progress.cancelled > 0 ? (
           <span className="inline-flex items-center gap-1.5">
             <span className="size-2 shrink-0 rounded-sm bg-muted-foreground/20" aria-hidden="true" />
-            已取消
+            {t("已取消")}
             <span className="tabular-nums text-foreground">{fmtNum(progress.cancelled)}</span>
           </span>
         ) : null}
@@ -162,7 +163,7 @@ export function ProgressTrend({
       <div className="relative h-4 whitespace-nowrap text-micro text-muted-foreground">
         <span className="absolute left-0">{formatDay(first.date)}</span>
         {x(today.date) > CHART_W * 0.2 && (!due || Math.abs(x(due) - x(today.date)) > CHART_W * 0.2) ? (
-          <AxisLabel at={x(today.date)}>今天</AxisLabel>
+          <AxisLabel at={x(today.date)}>{t("今天")}</AxisLabel>
         ) : null}
         {due ? (
           <AxisLabel at={x(due)} className="text-destructive">
@@ -200,15 +201,15 @@ function ForecastNote({
   if (progress.completed >= progress.scope) return null;
   if (!forecast) {
     if (history.length < 2) return null;
-    return <p className="text-caption text-muted-foreground">近 4 周没有完成增量，暂无法预测完成日期。</p>;
+    return <p className="text-caption text-muted-foreground">{t("近 4 周没有完成增量，暂无法预测完成日期。")}</p>;
   }
   const date = formatDay(forecast.completion_date);
-  let text = `按近期的完成速度，预计 ${date} 完成`;
+  let text = t("按近期的完成速度，预计 {date} 完成", { date });
   if (dueDate) {
     const slack = daysBetween(forecast.completion_date, dueDate);
-    if (slack > 0) text = `按近期的完成速度，预计 ${date} 完成，比截止日早 ${slack} 天`;
-    else if (slack < 0) text = `按近期的完成速度，预计 ${date} 完成，比截止日晚 ${-slack} 天`;
-    else text = `按近期的完成速度，预计 ${date} 完成，正好赶上截止日`;
+    if (slack > 0) text = t("按近期的完成速度，预计 {date} 完成，比截止日早 {days} 天", { date, days: slack });
+    else if (slack < 0) text = t("按近期的完成速度，预计 {date} 完成，比截止日晚 {days} 天", { date, days: -slack });
+    else text = t("按近期的完成速度，预计 {date} 完成，正好赶上截止日", { date });
   }
   const slips = !!dueDate && daysBetween(forecast.completion_date, dueDate) < 0;
   return (
@@ -270,7 +271,7 @@ function BreakdownRow({
   );
 }
 
-const TYPE_TAG: Record<string, string> = { member: "成员", agent: "智能体", squad: "小队" };
+const TYPE_TAG: Record<string, string> = { member: t("成员"), agent: t("智能体"), squad: t("小队") };
 
 function AssigneeList({ rows }: { rows: ProjectProgressAssignee[] }) {
   return (
@@ -279,7 +280,7 @@ function AssigneeList({ rows }: { rows: ProjectProgressAssignee[] }) {
         <BreakdownRow
           key={`${row.assignee_type}:${row.assignee_id}`}
           icon={<ActorDot type={row.assignee_type} name={row.name} />}
-          name={row.name || "未指派"}
+          name={row.name || t("未指派")}
           tag={
             row.assignee_type ? (
               <span className="ml-1.5 rounded-sm border px-1 text-micro text-muted-foreground">
@@ -308,7 +309,7 @@ function LabelList({ rows }: { rows: ProjectProgressLabel[] }) {
               aria-hidden="true"
             />
           }
-          name={row.name || "未打标签"}
+          name={row.name || t("未打标签")}
           completed={row.completed}
           scope={row.scope}
         />
@@ -343,7 +344,7 @@ export function ProjectProgressPanel({
         }
       })
       .catch((err: Error) => {
-        if (live) setError(err.message || "加载失败");
+        if (live) setError(err.message || t("加载失败"));
       });
     return () => {
       live = false;
@@ -351,31 +352,31 @@ export function ProjectProgressPanel({
   }, [id]);
 
   if (error) return <ErrorState message={error} />;
-  if (!data) return <p className="text-caption text-muted-foreground">加载这个模块的进度…</p>;
+  if (!data) return <p className="text-caption text-muted-foreground">{t("加载这个模块的进度…")}</p>;
 
   const p = data.progress;
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <div className="space-y-3">
-        <div className="text-label font-medium text-foreground">进度</div>
+        <div className="text-label font-medium text-foreground">{t("进度")}</div>
         <ProgressSummary progress={p} />
         {data.history.length >= 2 ? <ProgressTrend history={data.history} forecast={data.forecast} dueDate={dueDate} /> : null}
         <ForecastNote progress={p} history={data.history} forecast={data.forecast} dueDate={dueDate} />
       </div>
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-label font-medium text-foreground">分布</span>
+          <span className="text-label font-medium text-foreground">{t("分布")}</span>
           <Seg
             value={axis}
             onChange={setAxis}
             options={[
-              ["assignee", "负责人"],
-              ["label", "标签"],
+              ["assignee", t("负责人")],
+              ["label", t("标签")],
             ]}
           />
         </div>
         {axis === "assignee" ? <AssigneeList rows={data.by_assignee} /> : <LabelList rows={data.by_label} />}
-        {axis === "label" ? <Note>任务可同时属于多个标签，标签合计可能大于任务总数。</Note> : null}
+        {axis === "label" ? <Note>{t("任务可同时属于多个标签，标签合计可能大于任务总数。")}</Note> : null}
         {onNavigate ? (
           // 统计页默认按成员分类；切到「按模块」并按名称搜索，同时带 project_id 让 KPI / 趋势也按该模块过滤。
           <Button
@@ -383,7 +384,7 @@ export function ProjectProgressPanel({
             size="md"
             onClick={() => onNavigate("stats", title, "usage", { dim: "project", project_id: id })}
           >
-            查看这个模块的用量
+            {t("查看这个模块的用量")}
           </Button>
         ) : null}
       </div>

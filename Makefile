@@ -32,7 +32,7 @@ ci: ## 提交 / PR 门禁：gofmt、go vet/test、前端 lint/typecheck/test
 	@test -z "$$(gofmt -l cmd internal 2>/dev/null)" || (echo "gofmt required: run make fmt" && exit 1)
 	@go vet $(GO_PKGS)
 	@go test $(GO_PKGS)
-	@if [ -f frontend/package.json ]; then ./scripts/with-node.sh sh -c 'cd frontend && ([ -d node_modules ] || npm ci) && npm run lint && npm run typecheck && npm test'; fi
+	@if [ -f frontend/package.json ]; then ./scripts/with-node.sh sh -c 'cd frontend && ([ -d node_modules ] || npm ci) && npm run lint && npm run typecheck && npm test && npm run i18n:check'; fi
 
 web: ## 构建前端并写入 embed 目录
 	@if [ -f frontend/package.json ]; then find cmd/controlplane/web -mindepth 1 ! -name .gitkeep -delete 2>/dev/null || true; ./scripts/with-node.sh sh -c 'cd frontend && ([ -d node_modules ] || npm ci) && npm run build'; else echo "frontend not initialized yet"; fi

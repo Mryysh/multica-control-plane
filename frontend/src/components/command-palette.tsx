@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, CornerDownLeft, Loader2, Search, X } from "lucide-react";
 import { getJSON } from "../lib/api";
@@ -18,10 +19,10 @@ const PAGE_OF_HIT: Record<string, Page> = {
 };
 
 const GROUP_OF_HIT: Record<string, string> = {
-  workspace: "工作区",
-  agent: "智能体",
-  member: "成员",
-  project: "模块",
+  workspace: t("工作区"),
+  agent: t("智能体"),
+  member: t("成员"),
+  project: t("模块"),
 };
 
 const HIT_ORDER = ["workspace", "agent", "member", "project"];
@@ -85,7 +86,7 @@ function CommandDialog({
           key: `hit:${hit.type}:${hit.id}`,
           label: hit.name,
           hint: hit.subtitle,
-          group: GROUP_OF_HIT[hit.type] ?? "其他",
+          group: GROUP_OF_HIT[hit.type] ?? t("其他"),
           run: () => onNavigate(PAGE_OF_HIT[hit.type], hit.name),
         }))
     : [];
@@ -139,7 +140,7 @@ function CommandDialog({
       <section
         role="dialog"
         aria-modal="true"
-        aria-label="全局搜索"
+        aria-label={t("全局搜索")}
         className="mx-auto flex max-h-[70vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-surface-border bg-popover shadow-[var(--floating-shadow)]"
         onMouseDown={(event) => event.stopPropagation()}
       >
@@ -148,8 +149,8 @@ function CommandDialog({
           <input
             ref={inputRef}
             value={query}
-            placeholder="搜索页面 / 工作区 / 智能体 / 成员 / 模块"
-            aria-label="全局搜索"
+            placeholder={t("搜索页面 / 工作区 / 智能体 / 成员 / 模块")}
+            aria-label={t("全局搜索")}
             className="h-12 min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground"
             onChange={(event) => {
               setQuery(event.target.value);
@@ -172,7 +173,7 @@ function CommandDialog({
           {pending ? <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" /> : null}
           <button
             type="button"
-            aria-label="关闭搜索"
+            aria-label={t("关闭搜索")}
             className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
             onClick={onClose}
           >
@@ -209,7 +210,7 @@ function CommandDialog({
             ))
           ) : (
             <div className="px-3 py-10 text-center text-caption text-muted-foreground">
-              {pending ? "正在搜索…" : `没有匹配「${query.trim()}」的页面或对象。`}
+              {pending ? t("正在搜索…") : t("没有匹配「{query}」的页面或对象。", { query: query.trim() })}
             </div>
           )}
         </div>
@@ -218,13 +219,13 @@ function CommandDialog({
           <span className="inline-flex items-center gap-1">
             <ArrowUp className="size-3" />
             <ArrowDown className="size-3" />
-            移动
+            {t("移动")}
           </span>
           <span className="inline-flex items-center gap-1">
             <CornerDownLeft className="size-3" />
-            打开
+            {t("打开")}
           </span>
-          <span className="ml-auto">Esc 关闭</span>
+          <span className="ml-auto">{t("Esc 关闭")}</span>
         </footer>
       </section>
     </div>

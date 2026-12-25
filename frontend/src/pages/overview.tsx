@@ -1,6 +1,7 @@
 // 总览：需要关注 → 核心用量 KPI → 分析区（任务进度与运行时共用同一摘要母版）→ 排行榜。
 // 每日趋势只在用量页出现，这里用排行榜回答「谁消耗最多」，两页不再整块重复。
 import { Bot, Boxes, FolderKanban, Users } from "lucide-react";
+import { t } from "../i18n";
 import { getJSON } from "../lib/api";
 import { fmtNum } from "../lib/format";
 import type { IssueProgress, Overview, UsageReport } from "../lib/types";
@@ -31,57 +32,61 @@ function TaskSummary({
 }) {
   const scope = progress.scope;
   const legend: SummaryLegendItem[] = [
-    { key: "completed", label: "已完成", value: fmtNum(progress.completed), swatch: "bg-info" },
-    { key: "started", label: "进行中", value: fmtNum(progress.started), swatch: "bg-warning" },
-    { key: "unstarted", label: "未开始", value: fmtNum(progress.unstarted), swatch: "bg-muted-foreground/40" },
+    { key: "completed", label: t("已完成"), value: fmtNum(progress.completed), swatch: "bg-info" },
+    { key: "started", label: t("进行中"), value: fmtNum(progress.started), swatch: "bg-warning" },
+    { key: "unstarted", label: t("未开始"), value: fmtNum(progress.unstarted), swatch: "bg-muted-foreground/40" },
   ];
   if (progress.cancelled > 0) {
-    legend.push({ key: "cancelled", label: "已取消", value: fmtNum(progress.cancelled), swatch: "bg-muted-foreground/20" });
+    legend.push({ key: "cancelled", label: t("已取消"), value: fmtNum(progress.cancelled), swatch: "bg-muted-foreground/20" });
   }
   return (
     <div className="flex flex-col gap-2.5">
       <div>
         <SummaryHero
-          total={{ label: "计入进度", value: fmtNum(scope), unit: "个", title: "不含已取消的任务" }}
-          rate={{ label: "完成率", value: `${progress.percent}%` }}
+          total={{ label: t("计入进度"), value: fmtNum(scope), unit: t("个"), title: t("不含已取消的任务") }}
+          rate={{ label: t("完成率"), value: `${progress.percent}%` }}
         />
         <SummaryBar
-          label={`已完成 ${fmtNum(progress.completed)} 个，进行中 ${fmtNum(progress.started)} 个，未开始 ${fmtNum(progress.unstarted)} 个`}
+          label={t("已完成 {completed} 个，进行中 {started} 个，未开始 {unstarted} 个", {
+            completed: fmtNum(progress.completed),
+            started: fmtNum(progress.started),
+            unstarted: fmtNum(progress.unstarted),
+          })}
           segments={[
             { key: "completed", value: progress.completed, total: scope, className: "bg-info" },
             { key: "started", value: progress.started, total: scope, className: "bg-warning" },
           ]}
         />
-        <SummaryLegend items={legend} meta={{ text: "全部工作区" }} />
+        <SummaryLegend items={legend} meta={{ text: t("全部工作区") }} />
       </div>
       <SummaryTiles>
         <SummaryTile
           icon={<Boxes className="size-3.5" />}
-          label="工作区"
+          label={t("工作区")}
           value={fmtNum(workspaces.total)}
-          hint={`${fmtNum(workspaces.active)} 有运行`}
-          hintTitle={`${fmtNum(workspaces.active)} 个在时间范围内有运行`}
+          hint={t("{n} 有运行", { n: fmtNum(workspaces.active) })}
+          hintTitle={t("{n} 个在时间范围内有运行", { n: fmtNum(workspaces.active) })}
         />
         <SummaryTile
           icon={<FolderKanban className="size-3.5" />}
-          label="模块"
+          label={t("模块")}
           value={fmtNum(projects.total)}
-          hint={`${fmtNum(projects.active)} 有更新`}
-          hintTitle={`${fmtNum(projects.active)} 个开放或在时间范围内有更新`}
+          hint={t("{n} 有更新", { n: fmtNum(projects.active) })}
+          hintTitle={t("{n} 个开放或在时间范围内有更新", { n: fmtNum(projects.active) })}
         />
         <SummaryTile
           icon={<Bot className="size-3.5" />}
-          label="智能体"
+          label={t("智能体")}
           value={fmtNum(agents.total)}
-          hint={`${fmtNum(agents.active)} 有运行`}
-          hintTitle={`${fmtNum(agents.active)} 个在时间范围内有运行`}
+          hint={t("{n} 有运行", { n: fmtNum(agents.active) })}
+          hintTitle={t("{n} 个在时间范围内有运行", { n: fmtNum(agents.active) })}
         />
         <SummaryTile
           icon={<Users className="size-3.5" />}
-          label="成员"
+          label={t("成员")}
           value={fmtNum(members.total)}
-          hint={`${fmtNum(members.active)} 有任务/运行`}
-          hintTitle={`${fmtNum(members.active)} 人在时间范围内有任务或运行`}
+          hint={t("{n} 有任务/运行", { n: fmtNum(members.active) })}
+          hintTitle={t("{n} 人在时间范围内有任务或运行", { n: fmtNum(members.active) })}
         />
       </SummaryTiles>
     </div>
@@ -108,10 +113,10 @@ export function OverviewPage({ days, reload, noCache, onNavigate }: PageProps) {
       <div className={progress ? "grid gap-4 lg:grid-cols-2" : undefined}>
         {progress ? (
           <Card
-            title={<Heading>任务进度</Heading>}
+            title={<Heading>{t("任务进度")}</Heading>}
             extra={
               <Button variant="primary" size="md" onClick={() => onNavigate("projects")}>
-                按模块查看
+                {t("按模块查看")}
               </Button>
             }
           >

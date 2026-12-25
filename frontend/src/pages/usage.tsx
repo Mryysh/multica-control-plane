@@ -3,6 +3,7 @@
 // 点表头可切换指标与升降序；不再把同一批数据铺成 8 张分组表。
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { t } from "../i18n";
 import { getJSON } from "../lib/api";
 import { fmtDur, fmtNum, fmtTime, fmtUsd, sum } from "../lib/format";
 import type { DailyModelUsage, NamedUsage, SquadMemberUsage, TaskUsage, UsageReport } from "../lib/types";
@@ -21,11 +22,11 @@ import type { PageProps, ReportFilterProps, SearchProps } from "./page-props";
 
 // 运行状态与图表同一套叫法，界面里不再出现英文枚举。
 const RUN_STATUS: Record<string, string> = {
-  completed: "完成",
-  failed: "失败",
-  cancelled: "取消",
-  running: "进行中",
-  queued: "排队中",
+  completed: t("完成"),
+  failed: t("失败"),
+  cancelled: t("取消"),
+  running: t("进行中"),
+  queued: t("排队中"),
 };
 
 type UsageDim = "user" | "agent" | "workspace" | "provider" | "model" | "project" | "squad" | "runtime";
@@ -42,15 +43,27 @@ const SORT_TO_METRIC: Record<string, UsageMetric> = {
 
 // 顺序与侧栏、排行榜一致：人 → 智能体 → 工作区 → 模型 → 供应商 → 模块 → 小队 → 运行时。
 const DIM_OPTIONS: Array<[UsageDim, string]> = [
-  ["user", "按成员"],
-  ["agent", "按智能体"],
-  ["workspace", "按工作区"],
-  ["model", "按模型"],
-  ["provider", "按模型供应商"],
-  ["project", "按模块"],
-  ["squad", "按小队"],
-  ["runtime", "按运行时"],
+  ["user", t("按成员")],
+  ["agent", t("按智能体")],
+  ["workspace", t("按工作区")],
+  ["model", t("按模型")],
+  ["provider", t("按模型供应商")],
+  ["project", t("按模块")],
+  ["squad", t("按小队")],
+  ["runtime", t("按运行时")],
 ];
+
+// 搜索框占位按维度整句翻译，避免从「按成员」去掉前缀拼出英文错序文案。
+const DIM_SEARCH_PLACEHOLDER: Record<UsageDim, string> = {
+  user: t("搜索成员名称"),
+  agent: t("搜索智能体名称"),
+  workspace: t("搜索工作区名称"),
+  model: t("搜索模型名称"),
+  provider: t("搜索模型供应商名称"),
+  project: t("搜索模块名称"),
+  squad: t("搜索小队名称"),
+  runtime: t("搜索运行时名称"),
+};
 
 const DIM_SOURCE: Record<UsageDim, (u: UsageReport) => NamedUsage[]> = {
   user: (u) => u.by_user || [],
@@ -72,14 +85,14 @@ const COST_ONLY_DIMS: UsageDim[] = ["provider"];
 function memberCountText(memberCounts: Map<string, number> | undefined, id?: string) {
   if (!memberCounts || !id || id === "(none)") return "";
   const count = memberCounts.get(id) || 0;
-  return count ? count + " 名成员" : "暂无成员明细";
+  return count ? t("{n} 名成员", { n: count }) : t("暂无成员明细");
 }
 
 function namedCols(costOnly: boolean, states?: Record<string, string>, memberCounts?: Map<string, number>): Col<NamedUsage>[] {
   const cols: Col<NamedUsage>[] = [
     {
       key: "name",
-      label: "名称",
+      label: t("名称"),
       width: "28%",
       
       cell: (x) => (
@@ -87,11 +100,11 @@ function namedCols(costOnly: boolean, states?: Record<string, string>, memberCou
           <span className="flex items-center gap-1.5">
             {x.name}
             {states?.[x.name] === "unpriced" ? (
-              <span title="没有维护价格：Token 仍统计，费用未计入">
-                <StatusPill tone="warn">未维护价格</StatusPill>
+              <span title={t("没有维护价格：Token 仍统计，费用未计入")}>
+                <StatusPill tone="warn">{t("未维护价格")}</StatusPill>
               </span>
             ) : null}
-            {states?.[x.name] === "free" ? <StatusPill tone="ok">免费</StatusPill> : null}
+            {states?.[x.name] === "free" ? <StatusPill tone="ok">{t("免费")}</StatusPill> : null}
           </span>
           {x.workspace ? <Sub>{x.workspace}</Sub> : null}
           {memberCountText(memberCounts, x.id) ? <Sub>{memberCountText(memberCounts, x.id)}</Sub> : null}
@@ -101,28 +114,28 @@ function namedCols(costOnly: boolean, states?: Record<string, string>, memberCou
     { key: "total_tokens", label: "Token", width: "18%", sort: (x) => x.total_tokens, cell: (x) => fmtNum(x.total_tokens), align: "right" },
     {
       key: "cost_usd",
-      label: "费用",
+      label: t("费用"),
       width: "18%",
       sort: (x) => x.cost_usd,
       cell: (x) => fmtUsd(x.cost_usd),
       align: "right",
-      hint: "有供应商报价的按报价计算，其余按价目估算。",
+      hint: t("有供应商报价的按报价计算，其余按价目估算。"),
     },
   ];
   if (costOnly) return cols;
   cols.push(
     {
       key: "run_seconds",
-      label: "耗时",
+      label: t("耗时"),
       width: "18%",
       sort: (x) => x.run_seconds,
       cell: (x) => fmtDur(x.run_seconds),
       align: "right",
-      hint: "智能体执行时长合计，不含排队等待。",
+      hint: t("智能体执行时长合计，不含排队等待。"),
     },
     {
       key: "tasks",
-      label: "运行数",
+      label: t("运行数"),
       width: "18%",
       sort: (x) => x.tasks,
       align: "right",
@@ -133,9 +146,9 @@ function namedCols(costOnly: boolean, states?: Record<string, string>, memberCou
             <span className="block text-caption text-muted-foreground">
               {/* 同一列里数字用前景色、失败数用红色会让整列读起来不齐；
                   密集表格里统一用弱化色，失败与取消靠文字区分。 */}
-              {x.failed_tasks ? `失败 ${fmtNum(x.failed_tasks)}` : null}
+              {x.failed_tasks ? t("失败 {n}", { n: fmtNum(x.failed_tasks) }) : null}
               {x.failed_tasks && x.cancelled_tasks ? " · " : null}
-              {x.cancelled_tasks ? `取消 ${fmtNum(x.cancelled_tasks)}` : null}
+              {x.cancelled_tasks ? t("取消 {n}", { n: fmtNum(x.cancelled_tasks) }) : null}
             </span>
           ) : null}
         </div>
@@ -154,20 +167,20 @@ function csvNamed(costOnly: boolean) {
 
 function DailyModelTable({ rows }: { rows: DailyModelUsage[] }) {
   const cols: Col<DailyModelUsage>[] = [
-    { key: "date", label: "日期", sort: (x) => x.date, cell: (x) => x.date },
-    { key: "model", label: "模型",  cell: (x) => x.model },
-    { key: "input_tokens", label: "输入 Token", sort: (x) => x.input_tokens, cell: (x) => fmtNum(x.input_tokens), align: "right" },
-    { key: "output_tokens", label: "输出 Token", sort: (x) => x.output_tokens, cell: (x) => fmtNum(x.output_tokens), align: "right" },
-    { key: "cache_read_tokens", label: "缓存读取 Token", sort: (x) => x.cache_read_tokens, cell: (x) => fmtNum(x.cache_read_tokens), align: "right" },
-    { key: "cache_write_tokens", label: "缓存写入 Token", sort: (x) => x.cache_write_tokens, cell: (x) => fmtNum(x.cache_write_tokens), align: "right" },
+    { key: "date", label: t("日期"), sort: (x) => x.date, cell: (x) => x.date },
+    { key: "model", label: t("模型"),  cell: (x) => x.model },
+    { key: "input_tokens", label: t("输入 Token"), sort: (x) => x.input_tokens, cell: (x) => fmtNum(x.input_tokens), align: "right" },
+    { key: "output_tokens", label: t("输出 Token"), sort: (x) => x.output_tokens, cell: (x) => fmtNum(x.output_tokens), align: "right" },
+    { key: "cache_read_tokens", label: t("缓存读取 Token"), sort: (x) => x.cache_read_tokens, cell: (x) => fmtNum(x.cache_read_tokens), align: "right" },
+    { key: "cache_write_tokens", label: t("缓存写入 Token"), sort: (x) => x.cache_write_tokens, cell: (x) => fmtNum(x.cache_write_tokens), align: "right" },
     { key: "total_tokens", label: "Token", sort: (x) => x.total_tokens, cell: (x) => fmtNum(x.total_tokens), align: "right" },
-    { key: "cost_usd", label: "费用", sort: (x) => x.cost_usd, cell: (x) => fmtUsd(x.cost_usd), align: "right" },
+    { key: "cost_usd", label: t("费用"), sort: (x) => x.cost_usd, cell: (x) => fmtUsd(x.cost_usd), align: "right" },
   ];
   return (
     <PagedTable
       rows={rows}
       cols={cols}
-      exportName="每日明细"
+      exportName={t("每日明细")}
       csv={(x) => [x.date, x.model, x.input_tokens, x.output_tokens, x.cache_read_tokens, x.cache_write_tokens, x.total_tokens, x.cost_usd]}
     />
   );
@@ -205,10 +218,10 @@ export function UsagePage({ days, reload, noCache, query, onQuery, onNavigate, p
   );
   const tasks = data.by_task || [];
   const taskCols: Col<TaskUsage>[] = [
-    { key: "started_at", label: "时间", width: "9.5rem", sort: (x) => x.started_at || "", cell: (x) => fmtTime(x.started_at) },
+    { key: "started_at", label: t("时间"), width: "9.5rem", sort: (x) => x.started_at || "", cell: (x) => fmtTime(x.started_at) },
     {
       key: "agent_name",
-      label: "智能体",
+      label: t("智能体"),
       width: "7rem",
       
       cell: (x) => (
@@ -222,22 +235,22 @@ export function UsagePage({ days, reload, noCache, query, onQuery, onNavigate, p
         </div>
       ),
     },
-    { key: "workspace", label: "工作区", width: "8.5rem",  cell: (x) => x.workspace || "—" },
-    { key: "project", label: "模块", width: "7rem",  cell: (x) => x.project || "—" },
-    { key: "provider", label: "模型供应商", width: "6.5rem",  cell: (x) => x.provider || "—" },
+    { key: "workspace", label: t("工作区"), width: "8.5rem",  cell: (x) => x.workspace || "—" },
+    { key: "project", label: t("模块"), width: "7rem",  cell: (x) => x.project || "—" },
+    { key: "provider", label: t("模型供应商"), width: "6.5rem",  cell: (x) => x.provider || "—" },
     {
       key: "model",
-      label: "模型",
+      label: t("模型"),
       width: "7rem",
       cell: (x) => x.model || "—",
-      hint: "同一运行时使用多个模型时，这里显示费用最高的模型。",
+      hint: t("同一运行时使用多个模型时，这里显示费用最高的模型。"),
     },
     { key: "total_tokens", label: "Token", width: "5rem", sort: (x) => x.total_tokens, cell: (x) => fmtNum(x.total_tokens), align: "right" },
-    { key: "cost_usd", label: "费用", width: "4.5rem", sort: (x) => x.cost_usd, cell: (x) => fmtUsd(x.cost_usd), align: "right" },
-    { key: "run_seconds", label: "耗时", width: "5rem", sort: (x) => x.run_seconds, cell: (x) => fmtDur(x.run_seconds), align: "right" },
+    { key: "cost_usd", label: t("费用"), width: "4.5rem", sort: (x) => x.cost_usd, cell: (x) => fmtUsd(x.cost_usd), align: "right" },
+    { key: "run_seconds", label: t("耗时"), width: "5rem", sort: (x) => x.run_seconds, cell: (x) => fmtDur(x.run_seconds), align: "right" },
     {
       key: "status",
-      label: "状态",
+      label: t("状态"),
       width: "4.6rem",
       
       cell: (x) => (
@@ -248,7 +261,7 @@ export function UsagePage({ days, reload, noCache, query, onQuery, onNavigate, p
     },
   ];
   const dailyModels = data.daily_models || [];
-  const dimLabel = DIM_OPTIONS.find(([key]) => key === dim)?.[1] || "分类";
+  const dimLabel = DIM_OPTIONS.find(([key]) => key === dim)?.[1] || t("分类");
 
   return (
     <div className="space-y-4">
@@ -257,18 +270,18 @@ export function UsagePage({ days, reload, noCache, query, onQuery, onNavigate, p
       <StatsKpis u={data} squadId={squadId} squadName={squadName} />
       <StatsTrend u={data} />
       <TableCard
-        title={<Heading>分类明细</Heading>}
+        title={<Heading>{t("分类明细")}</Heading>}
         toolbar={
           <SearchBox
             value={q}
             onChange={onQuery}
-            placeholder={`搜索${dimLabel.replace("按", "")}名称`}
+            placeholder={DIM_SEARCH_PLACEHOLDER[dim]}
             total={allRows.length}
             shown={rows.length}
           >
             {/* 分类方式固定 8 项，选项不多，用普通下拉（不显示搜索框）。 */}
             <SearchSelect
-              ariaLabel="选择分类方式"
+              ariaLabel={t("选择分类方式")}
               value={dim}
               valueLabel={dimLabel}
               options={DIM_SELECT_OPTIONS}
@@ -293,7 +306,7 @@ export function UsagePage({ days, reload, noCache, query, onQuery, onNavigate, p
                   <SquadMemberBreakdown
                     members={membersBySquad.get(x.id || "") || []}
                     metric={sortMetric}
-                    emptyText={x.id === "(none)" ? "独立智能体没有归属小队，不展示成员构成。" : "该小队暂无成员归属明细。"}
+                    emptyText={x.id === "(none)" ? t("独立智能体没有归属小队，不展示成员构成。") : t("该小队暂无成员归属明细。")}
                   />
                 )
               : undefined
@@ -305,23 +318,23 @@ export function UsagePage({ days, reload, noCache, query, onQuery, onNavigate, p
             run_seconds: costOnly ? "" : fmtDur(sum(rows, (x) => x.run_seconds)),
             tasks: costOnly ? "" : fmtNum(sum(rows, (x) => x.tasks)),
           }}
-          rowActions={(x) => [{ label: "复制名称", value: x.name }, ...(x.id ? [{ label: "复制 ID", value: x.id }] : [])]}
+          rowActions={(x) => [{ label: t("复制名称"), value: x.name }, ...(x.id ? [{ label: t("复制 ID"), value: x.id }] : [])]}
           exportName={dimLabel}
           csv={csvNamed(costOnly)}
-          csvHeaders={costOnly ? ["名称", "Token", "费用"] : undefined}
+          csvHeaders={costOnly ? [t("名称"), "Token", t("费用")] : undefined}
         />
         {costOnly ? (
           <p className="mt-2 text-caption text-muted-foreground">
-            模型供应商分类仅统计用量，不重复计算耗时与运行数。
+            {t("模型供应商分类仅统计用量，不重复计算耗时与运行数。")}
           </p>
         ) : null}
       </TableCard>
-      <Card title={<Heading>运行明细</Heading>} extra={<span className="text-caption text-muted-foreground">按费用排序，最多 200 条</span>}>
+      <Card title={<Heading>{t("运行明细")}</Heading>} extra={<span className="text-caption text-muted-foreground">{t("按费用排序，最多 200 条")}</span>}>
         <PagedTable
           rows={tasks}
           cols={taskCols}
-          rowActions={(x) => [{ label: "复制运行 ID", value: x.task_id }]}
-          exportName="运行明细"
+          rowActions={(x) => [{ label: t("复制运行 ID"), value: x.task_id }]}
+          exportName={t("运行明细")}
           csv={(x) => [
             x.started_at,
             x.task_id,
@@ -338,17 +351,17 @@ export function UsagePage({ days, reload, noCache, query, onQuery, onNavigate, p
         />
       </Card>
       <Card
-        title={<Heading>每日明细</Heading>}
+        title={<Heading>{t("每日明细")}</Heading>}
         extra={
           <div className="flex items-center gap-2">
-            <span className="text-caption text-muted-foreground">{fmtNum(dailyModels.length)} 行</span>
+            <span className="text-caption text-muted-foreground">{t("{n} 行", { n: fmtNum(dailyModels.length) })}</span>
             <Button
               variant="outline"
               size="md"
               aria-expanded={detail}
               onClick={() => setDetailParam(detail ? "0" : "1")}
             >
-              {detail ? "收起明细" : "展开明细"}
+              {detail ? t("收起明细") : t("展开明细")}
               <ChevronDown className={detail ? "size-3.5 rotate-180 transition-transform" : "size-3.5 transition-transform"} />
             </Button>
           </div>

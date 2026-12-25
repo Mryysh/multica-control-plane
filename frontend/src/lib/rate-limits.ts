@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { fmtTime } from "./format";
 import type { RuntimeRateLimitWindow, RuntimeRateLimits } from "./types";
 
@@ -111,66 +112,75 @@ export function rateLimitWindowLabel(window: RuntimeRateLimitWindow): string {
   switch (window.kind) {
     case "session":
       return window.window_minutes > 0 && window.window_minutes % 60 === 0
-        ? "会话 · " + window.window_minutes / 60 + " 小时"
-        : "会话";
+        ? t("会话 · {hours} 小时", { hours: window.window_minutes / 60 })
+        : t("会话");
     case "weekly":
-      return "本周";
+      return t("本周");
     case "weekly_opus":
-      return "本周 · Opus";
+      return t("本周 · Opus");
     case "weekly_sonnet":
-      return "本周 · Sonnet";
+      return t("本周 · Sonnet");
     default:
-      return "其他额度";
+      return t("其他额度");
   }
 }
 
 export function rateLimitShortLabel(window: RuntimeRateLimitWindow): string {
   switch (window.kind) {
     case "session":
-      return "会话";
+      return t("会话");
     case "weekly":
-      return "本周";
+      return t("本周");
     case "weekly_opus":
       return "Opus";
     case "weekly_sonnet":
       return "Sonnet";
     default:
-      return "其他";
+      return t("其他");
   }
 }
 
 export function formatRateLimitDuration(minutes: number): string {
   const m = Math.max(1, Math.round(minutes));
-  if (m < 60) return m + " 分钟";
+  if (m < 60) return t("{n} 分钟", { n: m });
   if (m < 24 * 60) {
     const hours = Math.floor(m / 60);
     const rest = m % 60;
-    return rest > 0 ? hours + " 小时 " + rest + " 分" : hours + " 小时";
+    return rest > 0
+      ? t("{hours} 小时 {rest} 分", { hours, rest })
+      : t("{hours} 小时", { hours });
   }
   const days = Math.floor(m / (24 * 60));
   const hours = Math.floor((m % (24 * 60)) / 60);
-  return hours > 0 ? days + " 天 " + hours + " 小时" : days + " 天";
+  return hours > 0
+    ? t("{days} 天 {hours} 小时", { days, hours })
+    : t("{days} 天", { days });
 }
 
 export function rateLimitUsageText(view: RateLimitWindowView): string | null {
-  if (view.limited) return "已触顶";
+  if (view.limited) return t("已触顶");
   if (view.used === undefined) return null;
-  return "已用 " + Math.round(view.used) + "%";
+  return t("已用 {percent}%", { percent: Math.round(view.used) });
 }
 
 export function rateLimitResetText(view: RateLimitWindowView): string | null {
-  if (view.hasReset) return "上次记录后已重置";
+  if (view.hasReset) return t("上次记录后已重置");
   if (view.resetsInMinutes === undefined || !view.window.resets_at) return null;
-  if (view.resetsInMinutes < 24 * 60) return formatRateLimitDuration(view.resetsInMinutes) + "后重置";
-  return fmtTime(view.window.resets_at) + " 重置";
+  if (view.resetsInMinutes < 24 * 60) {
+    return t("{duration}后重置", { duration: formatRateLimitDuration(view.resetsInMinutes) });
+  }
+  return t("{time} 重置", { time: fmtTime(view.window.resets_at) });
 }
 
 export function rateLimitVerdict(view: RateLimitWindowView): string | null {
   if (view.hasReset) return null;
-  if (view.limited) return "重置后恢复";
+  if (view.limited) return t("重置后恢复");
   if (view.aheadOfPace !== undefined && view.runsOutInMinutes !== undefined) {
-    return "超出节奏 " + view.aheadOfPace + "% · 约 " + formatRateLimitDuration(view.runsOutInMinutes) + "后用完";
+    return t("超出节奏 {ahead}% · 约 {duration}后用完", {
+      ahead: view.aheadOfPace,
+      duration: formatRateLimitDuration(view.runsOutInMinutes),
+    });
   }
-  if (view.used !== undefined && view.elapsedPercent !== undefined) return "按当前节奏可撑到重置";
+  if (view.used !== undefined && view.elapsedPercent !== undefined) return t("按当前节奏可撑到重置");
   return null;
 }

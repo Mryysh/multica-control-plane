@@ -1,6 +1,7 @@
 // 运行时热力图：最近 26 周每天的费用深浅。布局与 Multica 运行时详情页一致，
 // 日期全都按 Asia/Shanghai 自然日算，避免浏览器时区把格子挪一天。
 import { useMemo } from "react";
+import { getLocale, t } from "../i18n";
 import { fmtUsd } from "../lib/format";
 import type { HeatCell } from "../lib/types";
 
@@ -8,7 +9,7 @@ const WEEKS = 26;
 const CELL = 14;
 const GAP = 3;
 const LABEL_W = 26;
-const WEEKDAYS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
+const WEEKDAYS = [t("周一"), t("周二"), t("周三"), t("周四"), t("周五"), t("周六"), t("周日")];
 // 费用分四档；0 固定用中性色，和「有一点花费」区分开。
 const OPACITY = [20, 45, 70, 100];
 
@@ -75,7 +76,7 @@ export function Heatmap({ cells }: { cells: HeatCell[] }) {
     for (const c of rows) {
       const m = monthOf(c.date);
       if (m !== lastMonth && c.dow === 0) {
-        months.push({ label: `${m}月`, week: c.week });
+        months.push({ label: new Date(Date.UTC(2000, m - 1, 1)).toLocaleString(getLocale(), { month: "short", timeZone: "UTC" }), week: c.week });
         lastMonth = m;
       }
     }
@@ -109,7 +110,7 @@ export function Heatmap({ cells }: { cells: HeatCell[] }) {
   return (
     <div className="space-y-4">
       <div className="overflow-x-auto">
-        <svg width={width} height={height} className="mx-auto block" role="img" aria-label="最近 26 周每日费用热力图">
+        <svg width={width} height={height} className="mx-auto block" role="img" aria-label={t("最近 26 周每日费用热力图")}>
           {months.map((m) => (
             <text key={`${m.label}-${m.week}`} x={LABEL_W + m.week * (CELL + GAP)} y={10} fontSize={9} className="fill-muted-foreground">
               {m.label}
@@ -137,24 +138,24 @@ export function Heatmap({ cells }: { cells: HeatCell[] }) {
               fill={heatColor(c.level)}
             >
               <title>
-                {c.date}: {c.cost > 0 ? fmtUsd(c.cost) : "无活动"}
+                {c.date}: {c.cost > 0 ? fmtUsd(c.cost) : t("无活动")}
               </title>
             </rect>
           ))}
         </svg>
       </div>
       <div className="flex items-center gap-1 text-micro text-muted-foreground">
-        <span>少</span>
+        <span>{t("少")}</span>
         {[0, 1, 2, 3, 4].map((level) => (
           <span key={level} className="size-2 rounded-sm" style={{ background: heatColor(level) }} />
         ))}
-        <span>多</span>
+        <span>{t("多")}</span>
       </div>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border pt-3 sm:grid-cols-4">
-        <Insight label="最活跃日期" value={insights.busiestDay?.date || "—"} sub={insights.busiestDay ? fmtUsd(insights.busiestDay.cost) : null} />
-        <Insight label="最活跃星期" value={insights.busyWeekday} />
-        <Insight label="最不活跃星期" value={insights.quietWeekday} />
-        <Insight label={`${insights.days} 天总计`} value={fmtUsd(insights.totalCost)} />
+        <Insight label={t("最活跃日期")} value={insights.busiestDay?.date || "—"} sub={insights.busiestDay ? fmtUsd(insights.busiestDay.cost) : null} />
+        <Insight label={t("最活跃星期")} value={insights.busyWeekday} />
+        <Insight label={t("最不活跃星期")} value={insights.quietWeekday} />
+        <Insight label={t("{days} 天总计", { days: insights.days })} value={fmtUsd(insights.totalCost)} />
       </dl>
     </div>
   );

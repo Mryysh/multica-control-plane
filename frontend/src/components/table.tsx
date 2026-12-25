@@ -1,3 +1,4 @@
+import { getLocale, t } from "../i18n";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp, ArrowUpDown, CircleHelp, MoreHorizontal } from "lucide-react";
@@ -173,7 +174,7 @@ export function PagedTable<T>({
       const av = col.sort!(a);
       const bv = col.sort!(b);
       if (typeof av === "string" || typeof bv === "string") {
-        return String(av).localeCompare(String(bv), "zh-CN") * mul;
+        return String(av).localeCompare(String(bv), getLocale()) * mul;
       }
       return (Number(av) - Number(bv)) * mul;
     });
@@ -200,7 +201,7 @@ export function PagedTable<T>({
   const fixed = cols.every((c) => c.width);
 
   // 有 prepend（新增行）时即使没有数据也要把表画出来，否则「新增」点了没反应。
-  if (!rows.length && !prepend) return <EmptyState title="没有符合条件的数据" />;
+  if (!rows.length && !prepend) return <EmptyState title={t("没有符合条件的数据")} />;
 
   return (
     <div>
@@ -261,7 +262,7 @@ export function PagedTable<T>({
                 </th>
               ))}
               {/* 操作列内边距收到 px-1：w-12(48px) 扣掉 px-1 两侧留白后，28px 按钮居中可容纳。表头同步。 */}
-              {rowActions ? <th className="w-12 px-1 py-3 text-center font-medium whitespace-nowrap">操作</th> : null}
+              {rowActions ? <th className="w-12 px-1 py-3 text-center font-medium whitespace-nowrap">{t("操作")}</th> : null}
             </tr>
           </thead>
           <tbody>
@@ -290,8 +291,8 @@ export function PagedTable<T>({
                       <td className="relative w-12 px-1 py-2.5 align-middle text-center" onClick={(e) => e.stopPropagation()}>
                         <button
                           type="button"
-                          aria-label="更多操作"
-                          title="更多操作"
+                          aria-label={t("更多操作")}
+                          title={t("更多操作")}
                           data-row-actions="true"
                           className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
                           onClick={(e) => {
@@ -338,7 +339,7 @@ export function PagedTable<T>({
                                       setMenu(null);
                                     }}
                                   >
-                                    {copied === key + a.label ? "已复制" : a.label}
+                                    {copied === key + a.label ? t("已复制") : a.label}
                                   </button>
                                 ))}
                               </div>,
@@ -368,7 +369,7 @@ export function PagedTable<T>({
                     key={c.key}
                     className={`px-4 py-3.5 whitespace-nowrap tabular-nums ${c.align === "right" ? "text-right" : ""}`}
                   >
-                    {i === 0 && !summary[c.key] ? "合计" : summary[c.key] || ""}
+                    {i === 0 && !summary[c.key] ? t("合计") : summary[c.key] || ""}
                   </td>
                 ))}
                 {rowActions ? <td className="w-12 px-1 py-3.5" /> : null}

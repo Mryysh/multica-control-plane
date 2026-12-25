@@ -1,14 +1,15 @@
 // 失败分类的名称与配色：错误页与运行监控页共用，避免两处各写一套。
+import { t } from "../i18n";
 import type { FailureClass } from "./types";
 
 export const CLASS_LABEL: Record<string, string> = {
-  auth: "认证",
-  rate_limit: "限流",
-  timeout: "超时",
-  provider: "模型服务",
-  runtime: "运行时",
-  agent: "智能体",
-  other: "其他",
+  auth: t("认证"),
+  rate_limit: t("限流"),
+  timeout: t("超时"),
+  provider: t("模型服务"),
+  runtime: t("运行时"),
+  agent: t("智能体"),
+  other: t("其他"),
 };
 
 // 七类共用一条 destructive 色阶：整根柱读作「错误」，相邻分段又能区分。

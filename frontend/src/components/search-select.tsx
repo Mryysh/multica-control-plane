@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, Search, X } from "lucide-react";
 import { Button } from "./button";
@@ -23,7 +24,7 @@ export function SearchSelect({
   valueLabel,
   valueIcon,
   searchPlaceholder,
-  emptyText = "没有匹配项",
+  emptyText = t("没有匹配项"),
   searchable,
   pinnedOptions = [],
   options,
@@ -200,14 +201,14 @@ export function SearchSelect({
                     setActiveIndex(0);
                   }}
                   onKeyDown={onSearchKeyDown}
-                  placeholder={searchPlaceholder || "搜索"}
+                  placeholder={searchPlaceholder || t("搜索")}
                   aria-label={searchPlaceholder || ariaLabel}
                   className="h-8 w-full rounded-md border border-surface-border bg-card pr-9 pl-8 text-label outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-ring"
                 />
                 {query ? (
                   <button
                     type="button"
-                    aria-label="清除搜索"
+                    aria-label={t("清除搜索")}
                     className="absolute top-1/2 right-1.5 flex size-5 -translate-y-1/2 items-center justify-center rounded-full bg-muted-foreground/70 text-card hover:bg-muted-foreground"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => {

@@ -1,5 +1,6 @@
 // 模块：全部模块与近期更新，按状态汇总一行药丸。
 // Multica 把 project 叫「模块」，这里的标签跟它一致；接口字段仍是 project。
+import { t } from "../i18n";
 import { getJSON } from "../lib/api";
 import { fmtNum, fmtTime } from "../lib/format";
 import type { ProjectRow } from "../lib/types";
@@ -14,11 +15,11 @@ import type { PageProps, SearchProps } from "./page-props";
 
 // 模块状态的中文名对齐 Multica projects.json。
 const STATUS_LABEL: Record<string, string> = {
-  planned: "计划中",
-  in_progress: "进行中",
-  paused: "已暂停",
-  completed: "已完成",
-  cancelled: "已取消",
+  planned: t("计划中"),
+  in_progress: t("进行中"),
+  paused: t("已暂停"),
+  completed: t("已完成"),
+  cancelled: t("已取消"),
 };
 
 // 任务状态到语义色的映射；展示统一交给 StatusPill。
@@ -61,22 +62,22 @@ export function ProjectsPage({ days, reload, noCache, onNavigate, query, onQuery
     return !s || [p.title, p.workspace, p.status, statusLabel(p.status)].join(" ").toLowerCase().includes(s);
   });
   const cols: Col<ProjectRow>[] = [
-    { key: "title", label: "模块", width: "12.3%", cell: (p) => p.title },
-    { key: "workspace", label: "工作区", width: "12.7%", cell: (p) => p.workspace },
+    { key: "title", label: t("模块"), width: "12.3%", cell: (p) => p.title },
+    { key: "workspace", label: t("工作区"), width: "12.7%", cell: (p) => p.workspace },
     {
       key: "status",
-      label: "状态",
+      label: t("状态"),
       width: "10.1%",
       cell: (p) => <StatusPill tone={STATUS_TONE[p.status] || "muted"}>{statusLabel(p.status)}</StatusPill>,
     },
     {
       key: "percent",
-      label: "完成度",
+      label: t("完成度"),
       width: "16.5%",
       sort: (p) => p.percent,
       // 口径与 multica 官方进度一致：已取消不进分母（scope），所以这里显示 completed/scope。
       cell: (p) => (
-        <div className="flex items-center gap-2" title={`已完成 ${fmtNum(p.completed)} / 计入进度 ${fmtNum(p.scope)}（共 ${fmtNum(p.issue_count)} 个任务）`}>
+        <div className="flex items-center gap-2" title={t("已完成 {completed} / 计入进度 {scope}（共 {total} 个任务）", { completed: fmtNum(p.completed), scope: fmtNum(p.scope), total: fmtNum(p.issue_count) })}>
           <div className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-muted">
             <div className="h-full rounded-full bg-chart-1" style={{ width: `${p.percent}%` }} />
           </div>
@@ -88,20 +89,20 @@ export function ProjectsPage({ days, reload, noCache, onNavigate, query, onQuery
     },
     {
       key: "plan",
-      label: "计划",
+      label: t("计划"),
       width: "21%",
       cell: (p) => {
         const plan = planOf(p);
         return (
           <span className={`tabular-nums ${plan.overdue ? "font-medium text-destructive" : "text-muted-foreground"}`}>
             {plan.text}
-            {plan.overdue ? " · 逾期" : ""}
+            {plan.overdue ? t(" · 逾期") : ""}
           </span>
         );
       },
     },
-    { key: "updated_at", label: "更新时间", width: "18%", sort: (p) => p.updated_at, cell: (p) => fmtTime(p.updated_at) },
-    { key: "active", label: "活跃", width: "9.4%",  cell: (p) => <Pill on={p.active} /> },
+    { key: "updated_at", label: t("更新时间"), width: "18%", sort: (p) => p.updated_at, cell: (p) => fmtTime(p.updated_at) },
+    { key: "active", label: t("活跃"), width: "9.4%",  cell: (p) => <Pill on={p.active} /> },
   ];
   if (error) return <ErrorState message={error} onRetry={retry} />;
   if (!data) return <Skeleton />;
@@ -109,12 +110,12 @@ export function ProjectsPage({ days, reload, noCache, onNavigate, query, onQuery
     <div className="space-y-4">
       <LoadingBar active={loading} />
       <TableCard
-        title={<Heading>模块列表</Heading>}
+        title={<Heading>{t("模块列表")}</Heading>}
         toolbar={
           <SearchBox
             value={q}
             onChange={onQuery}
-            placeholder="搜索模块 / 工作区 / 状态"
+            placeholder={t("搜索模块 / 工作区 / 状态")}
             total={items.length}
             shown={filtered.length}
           >
@@ -127,10 +128,10 @@ export function ProjectsPage({ days, reload, noCache, onNavigate, query, onQuery
           cols={cols}
           rowKey={(p) => p.id}
           detail={(p) => <ProjectProgressPanel id={p.id} title={p.title} dueDate={p.due_date} onNavigate={onNavigate} />}
-          rowActions={(p) => [{ label: "复制模块 ID", value: p.id }, { label: "复制名称", value: p.title }]}
-          exportName="模块"
-          csv={(p) => [p.title, p.workspace, statusLabel(p.status), p.completed, p.scope, p.percent, p.issue_count, p.start_date, p.due_date, p.updated_at, p.active ? "活跃" : "静默"]}
-          csvHeaders={["模块", "工作区", "状态", "已完成", "计入进度", "完成度%", "任务总数", "开始日期", "截止日期", "更新时间", "活跃"]}
+          rowActions={(p) => [{ label: t("复制模块 ID"), value: p.id }, { label: t("复制名称"), value: p.title }]}
+          exportName={t("模块")}
+          csv={(p) => [p.title, p.workspace, statusLabel(p.status), p.completed, p.scope, p.percent, p.issue_count, p.start_date, p.due_date, p.updated_at, p.active ? t("活跃") : t("静默")]}
+          csvHeaders={[t("模块"), t("工作区"), t("状态"), t("已完成"), t("计入进度"), t("完成度%"), t("任务总数"), t("开始日期"), t("截止日期"), t("更新时间"), t("活跃")]}
         />
       </TableCard>
     </div>

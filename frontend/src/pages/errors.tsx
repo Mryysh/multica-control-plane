@@ -2,6 +2,7 @@
 // 口径：只数完成 + 失败的运行；主动取消不是错误，不进失败数也不进失败率分母。
 import { useState, type CSSProperties } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { t } from "../i18n";
 import { getJSON } from "../lib/api";
 import { downloadCSV } from "../lib/csv";
 import { fmtAxisDate, fmtFailRate, fmtNum, foldFailureWeekly } from "../lib/format";
@@ -34,7 +35,7 @@ export function ErrorsPage({ days, reload, noCache, projectId = "", squadId = ""
   );
   if (error) return <ErrorState message={error} onRetry={retry} />;
   if (!data) return <Skeleton cards={3} />;
-  const t = data.totals;
+  const totals = data.totals;
   const agents = data.by_agent || [];
   const squads = data.by_squad || [];
   const worst = agents[0];
@@ -43,29 +44,29 @@ export function ErrorsPage({ days, reload, noCache, projectId = "", squadId = ""
       <LoadingBar active={loading} />
       <KpiStrip cols={3}>
         <Kpi
-          label={`失败运行 · 近 ${days} 天`}
-          value={fmtNum(t.failed)}
-          hint={`完成 + 失败共 ${fmtNum(t.total)} 次`}
+          label={t("失败运行 · 近 {days} 天", { days })}
+          value={fmtNum(totals.failed)}
+          hint={t("完成 + 失败共 {n} 次", { n: fmtNum(totals.total) })}
         />
         <Kpi
-          label={`失败率 · 近 ${days} 天`}
-          value={fmtFailRate(t.failed, t.total)}
-          hint={`${fmtNum(t.total)} 次中失败 ${fmtNum(t.failed)} 次`}
+          label={t("失败率 · 近 {days} 天", { days })}
+          value={fmtFailRate(totals.failed, totals.total)}
+          hint={t("{total} 次中失败 {failed} 次", { total: fmtNum(totals.total), failed: fmtNum(totals.failed) })}
         />
         <Kpi
-          label={`受影响智能体 · 近 ${days} 天`}
+          label={t("受影响智能体 · 近 {days} 天", { days })}
           value={fmtNum(agents.length)}
-          hint={worst ? `最多 ${worst.agent_name} · ${fmtNum(worst.failed)} 次` : "没有智能体失败"}
+          hint={worst ? t("最多 {name} · {n} 次", { name: worst.agent_name, n: fmtNum(worst.failed) }) : t("没有智能体失败")}
         />
       </KpiStrip>
       {/* 失败率口径全站只在这里说明一次：失败 ÷（完成 + 失败），取消不进分母。 */}
-      <Note>失败率不含已取消的运行；失败次数包含还没开始执行就失败的运行（如排队超时），所以会比用量页的失败次数多。</Note>
-      {t.total > 0 && t.total < MIN_RATE_SAMPLE ? (
-        <Note tone="warn">所选时间范围内运行不足 {MIN_RATE_SAMPLE} 次，失败率参考价值有限。</Note>
+      <Note>{t("失败率不含已取消的运行；失败次数包含还没开始执行就失败的运行（如排队超时），所以会比用量页的失败次数多。")}</Note>
+      {totals.total > 0 && totals.total < MIN_RATE_SAMPLE ? (
+        <Note tone="warn">{t("所选时间范围内运行不足 {n} 次，失败率参考价值有限。", { n: MIN_RATE_SAMPLE })}</Note>
       ) : null}
-      {t.failed === 0 ? (
+      {totals.failed === 0 ? (
         <Card>
-          <EmptyState title={projectId || squadId ? "当前筛选条件下没有失败的运行" : "所选时间范围内没有失败的运行"} />
+          <EmptyState title={projectId || squadId ? t("当前筛选条件下没有失败的运行") : t("所选时间范围内没有失败的运行")} />
         </Card>
       ) : (
         <>
@@ -98,10 +99,10 @@ function ErrorTrend({ daily, days }: { daily: FailureDay[]; days: number }) {
   });
   return (
     <Card
-      title={<Heading>{grain === "weekly" ? "每周错误" : "每日错误"}</Heading>}
+      title={<Heading>{grain === "weekly" ? t("每周错误") : t("每日错误")}</Heading>}
       extra={
         range.weekly && !weeklyOnly ? (
-          <Seg value={dim} onChange={setDim} options={[["daily", "按天"], ["weekly", "按周"]]} />
+          <Seg value={dim} onChange={setDim} options={[["daily", t("按天")], ["weekly", t("按周")]]} />
         ) : null
       }
     >
@@ -133,7 +134,7 @@ function ErrorTrend({ daily, days }: { daily: FailureDay[]; days: number }) {
                         {classLabel(c)} {fmtNum(row.classes?.[c] || 0)}
                       </div>
                     ))}
-                    <div className="mt-1 font-medium">失败 {fmtNum(row.failed)} · 错误率 {fmtFailRate(row.failed, row.total)}</div>
+                    <div className="mt-1 font-medium">{t("失败 {failed} · 错误率 {rate}", { failed: fmtNum(row.failed), rate: fmtFailRate(row.failed, row.total) })}</div>
                   </div>
                 );
               }}
@@ -164,10 +165,10 @@ function FailureMix({ report }: { report: ErrorReport }) {
   if (!total) return null;
   return (
     <Card
-      title={<Heading>失败构成 · {fmtNum(total)}</Heading>}
+      title={<Heading>{t("失败构成 · {n}", { n: fmtNum(total) })}</Heading>}
       extra={
         <Button variant="outline" size="md" aria-expanded={showReasons} onClick={() => setShowReasons(!showReasons)}>
-          {showReasons ? "收起错误码" : "展开错误码"}
+          {showReasons ? t("收起错误码") : t("展开错误码")}
         </Button>
       }
     >
@@ -252,7 +253,8 @@ function Offenders({ rows, squads }: { rows: AgentFailure[]; squads: SquadFailur
   const canGroup = squads.length > 0;
   const effectiveGroup: OffenderGroup = canGroup ? group : "agent";
   const items = offenderRows(rows, squads, effectiveGroup);
-  const label = effectiveGroup === "squad" ? "小队" : "智能体";
+  const label = effectiveGroup === "squad" ? t("小队") : t("智能体");
+  const cardTitle = effectiveGroup === "squad" ? t("问题最多的小队") : t("问题最多的智能体");
   const sorted = sortFailures(items, sortBy);
   // 最大值按全量算，翻页后条的占比不变。
   const max = sortBy === "rate" ? Math.max(...sorted.map(rateOf), 0) : Math.max(...sorted.map((r) => r.failed), 0);
@@ -262,7 +264,7 @@ function Offenders({ rows, squads }: { rows: AgentFailure[]; squads: SquadFailur
   const colClass = (k: SortBy) => "text-right " + (k === sortBy ? "font-medium text-foreground" : "text-muted-foreground");
   return (
     <Card
-      title={<Heading>{"问题最多的" + label}</Heading>}
+      title={<Heading>{cardTitle}</Heading>}
       extra={
         <div className="flex flex-wrap items-center gap-2">
           {canGroup ? (
@@ -272,7 +274,7 @@ function Offenders({ rows, squads }: { rows: AgentFailure[]; squads: SquadFailur
                 setGroup(v);
                 setPage(1);
               }}
-              options={[["agent", "智能体"], ["squad", "小队"]]}
+              options={[["agent", t("智能体")], ["squad", t("小队")]]}
             />
           ) : null}
           <Seg
@@ -281,7 +283,7 @@ function Offenders({ rows, squads }: { rows: AgentFailure[]; squads: SquadFailur
               setSortBy(v);
               setPage(1);
             }}
-            options={[["failed", "失败数"], ["rate", "失败率"]]}
+            options={[["failed", t("失败数")], ["rate", t("失败率")]]}
           />
         </div>
       }
@@ -289,9 +291,9 @@ function Offenders({ rows, squads }: { rows: AgentFailure[]; squads: SquadFailur
       <div className={OFFENDER_GRID + " border-b border-table-row-border px-1 py-2 text-caption font-medium text-muted-foreground"} style={OFFENDER_COLS}>
         <span>{label}</span>
         <span />
-        <span className={colClass("failed")}>失败数</span>
-        <span className="text-right">运行数</span>
-        <span className={colClass("rate")}>失败率</span>
+        <span className={colClass("failed")}>{t("失败数")}</span>
+        <span className="text-right">{t("运行数")}</span>
+        <span className={colClass("rate")}>{t("失败率")}</span>
       </div>
       <ul className="divide-y divide-table-row-border">
         {visible.map((row) => {
@@ -326,7 +328,7 @@ function Offenders({ rows, squads }: { rows: AgentFailure[]; squads: SquadFailur
               </span>
               <span className="text-right text-caption tabular-nums text-muted-foreground">{fmtNum(row.total)}</span>
               <span
-                title={row.total < MIN_RATE_SAMPLE ? "运行不足 " + MIN_RATE_SAMPLE + " 次，失败率参考价值有限" : undefined}
+                title={row.total < MIN_RATE_SAMPLE ? t("运行不足 {n} 次，失败率参考价值有限", { n: MIN_RATE_SAMPLE }) : undefined}
                 className={"text-right tabular-nums " + (sortBy === "rate" ? "text-body font-medium" : "text-caption text-muted-foreground")}
               >
                 {fmtFailRate(row.failed, row.total)}
@@ -346,8 +348,8 @@ function Offenders({ rows, squads }: { rows: AgentFailure[]; squads: SquadFailur
         }}
         onExport={() =>
           downloadCSV(
-            "问题最多的" + label,
-            [label, "工作区", "失败数", "运行数", "失败率"],
+            cardTitle,
+            [label, t("工作区"), t("失败数"), t("运行数"), t("失败率")],
             sorted.map((r) => [r.name, r.workspace, r.failed, r.total, fmtFailRate(r.failed, r.total)]),
           )
         }

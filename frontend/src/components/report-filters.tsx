@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { Bot, FolderKanban, Users } from "lucide-react";
 import type { FilterOptions } from "../lib/types";
 import { SearchSelect, type SearchSelectOption } from "./search-select";
@@ -40,30 +41,30 @@ export function ReportFilterControls({
   const squadOptions: SearchSelectOption[] = visibleSquads.map((s) => ({
     value: s.id,
     label: s.name,
-    hint: [s.workspace, s.archived ? "已归档" : ""].filter(Boolean).join(" · ") || undefined,
+    hint: [s.workspace, s.archived ? t("已归档") : ""].filter(Boolean).join(" · ") || undefined,
     icon: <Users className="size-3.5" />,
-    group: "小队",
+    group: t("小队"),
   }));
-  const projectLabel = selectedProject?.name || (projectId ? "筛选模块" : "全部模块");
+  const projectLabel = selectedProject?.name || (projectId ? t("筛选模块") : t("全部模块"));
   const squadLabel =
-    squadId === "__standalone__" ? "仅独立智能体" : selectedSquad?.name || (squadId ? "筛选归属" : "全部归属");
+    squadId === "__standalone__" ? t("仅独立智能体") : selectedSquad?.name || (squadId ? t("筛选归属") : t("全部归属"));
   return (
     <>
       <SearchSelect
-        ariaLabel="按模块筛选"
+        ariaLabel={t("按模块筛选")}
         value={projectId}
         valueLabel={projectLabel}
         valueIcon={<FolderKanban className="size-3.5 text-muted-foreground" />}
-        searchPlaceholder="搜索模块或工作区"
-        emptyText="没有匹配的模块"
+        searchPlaceholder={t("搜索模块或工作区")}
+        emptyText={t("没有匹配的模块")}
         // 模块可能跨多个工作区、数量多：即使当前列表短也保留搜索，不随数据量改变交互。
         searchable
-        pinnedOptions={[{ value: "", label: "全部模块", icon: <FolderKanban className="size-3.5" /> }]}
+        pinnedOptions={[{ value: "", label: t("全部模块"), icon: <FolderKanban className="size-3.5" /> }]}
         options={projectOptions}
         onChange={onProjectChange}
       />
       <SearchSelect
-        ariaLabel="按归属筛选"
+        ariaLabel={t("按归属筛选")}
         value={squadId}
         valueLabel={squadLabel}
         valueIcon={
@@ -73,12 +74,12 @@ export function ReportFilterControls({
             <Users className="size-3.5 text-muted-foreground" />
           )
         }
-        searchPlaceholder="搜索小队或工作区"
-        emptyText="没有匹配的小队"
+        searchPlaceholder={t("搜索小队或工作区")}
+        emptyText={t("没有匹配的小队")}
         searchable
         pinnedOptions={[
-          { value: "", label: "全部归属", icon: <Users className="size-3.5" /> },
-          { value: "__standalone__", label: "仅独立智能体", hint: "没有归属小队的运行", icon: <Bot className="size-3.5" /> },
+          { value: "", label: t("全部归属"), icon: <Users className="size-3.5" /> },
+          { value: "__standalone__", label: t("仅独立智能体"), hint: t("没有归属小队的运行"), icon: <Bot className="size-3.5" /> },
         ]}
         options={squadOptions}
         onChange={onSquadChange}

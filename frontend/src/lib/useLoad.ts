@@ -1,3 +1,5 @@
+import { ApiError } from "./api";
+import { t } from "../i18n";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 // 列表页统一的数据获取：基于 TanStack Query 管理服务端状态缓存、后台刷新与请求取消。
@@ -13,10 +15,11 @@ export function useLoad<T>(key: string, load: (signal: AbortSignal) => Promise<T
   const retry = () => {
     void query.refetch();
   };
+  const unauthorized = query.error instanceof ApiError && query.error.status === 401;
   const error = query.error
-    ? query.error.message === "需要登录"
+    ? unauthorized
       ? ""
-      : query.error.message || "加载失败"
+      : query.error.message || t("加载失败")
     : "";
   return {
     data: query.data ?? null,

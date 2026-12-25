@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { clsx } from "clsx";
 import { CircleAlert, Search, X } from "lucide-react";
 import { Button } from "./button";
@@ -226,7 +227,7 @@ export function Spark({ values, tone = "chart-1" }: { values: number[]; tone?: "
 export function LoadingBar({ active }: { active: boolean }) {
   if (!active) return null;
   return (
-    <div className="h-0.5 w-full overflow-hidden rounded-full bg-muted" role="status" aria-label="正在刷新">
+    <div className="h-0.5 w-full overflow-hidden rounded-full bg-muted" role="status" aria-label={t("正在刷新")}>
       <div className="h-full w-1/3 rounded-full bg-primary" style={{ animation: "data-progress 1.2s ease-in-out infinite" }} />
     </div>
   );
@@ -235,7 +236,7 @@ export function LoadingBar({ active }: { active: boolean }) {
 // 首次加载：骨架屏，比一句「加载中…」更接近最终版式。
 export function Skeleton({ cards = 4 }: { cards?: number }) {
   return (
-    <div className="space-y-3" aria-busy="true" aria-label="加载中">
+    <div className="space-y-3" aria-busy="true" aria-label={t("加载中")}>
       {cards > 0 ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: cards }).map((_, i) => (
@@ -288,7 +289,7 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
       <p className="max-w-md text-label text-foreground">{message}</p>
       {onRetry ? (
         <Button variant="primary" size="md" onClick={onRetry}>
-          重试
+          {t("重试")}
         </Button>
       ) : null}
     </div>
@@ -386,7 +387,7 @@ export function SearchBox({
       {value ? (
         <button
           type="button"
-          aria-label="清除搜索"
+          aria-label={t("清除搜索")}
           className="absolute top-1/2 right-1.5 flex size-5 -translate-y-1/2 items-center justify-center rounded-full bg-muted-foreground/70 text-card hover:bg-muted-foreground"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => onChange("")}
@@ -403,7 +404,7 @@ export function SearchBox({
       {hasChildren ? children : null}
       {withCount ? (
         <span className="ml-auto whitespace-nowrap text-caption text-muted-foreground">
-          共 {fmtNum(total)} 个 · 筛选后 {fmtNum(shown)} 个
+          {t("共 {total} 个 · 筛选后 {shown} 个", { total: fmtNum(total), shown: fmtNum(shown) })}
         </span>
       ) : null}
     </div>
@@ -411,12 +412,12 @@ export function SearchBox({
 }
 
 const RANGES = [
-  { label: "近 1 天", days: 1, weekly: false },
-  { label: "近 7 天", days: 7, weekly: false },
-  { label: "近 30 天", days: 30, weekly: true },
-  { label: "近 90 天", days: 90, weekly: true },
-  { label: "近 180 天", days: 180, weekly: true, daily: false },
-  { label: "近 365 天", days: 365, weekly: true, daily: false },
+  { label: t("近 1 天"), days: 1, weekly: false },
+  { label: t("近 7 天"), days: 7, weekly: false },
+  { label: t("近 30 天"), days: 30, weekly: true },
+  { label: t("近 90 天"), days: 90, weekly: true },
+  { label: t("近 180 天"), days: 180, weekly: true, daily: false },
+  { label: t("近 365 天"), days: 365, weekly: true, daily: false },
 ];
 
 export function rangeOf(days: number) {

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 
@@ -32,7 +33,7 @@ export function StatusPill({ tone = "muted", dot = false, children }: { tone?: S
   );
 }
 
-export function Pill({ on, onText = "活跃", offText = "静默" }: { on: boolean; onText?: string; offText?: string }) {
+export function Pill({ on, onText = t("活跃"), offText = t("静默") }: { on: boolean; onText?: string; offText?: string }) {
   return (
     <StatusPill tone={on ? "ok" : "muted"} dot>
       {on ? onText : offText}
@@ -77,7 +78,7 @@ export function Collapsible<T>({
           className="text-caption text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
           onClick={() => setOpen(!open)}
         >
-          {open ? `只看前 ${initial} 个` : "展开全部"}
+          {open ? t("只看前 {n} 个", { n: initial }) : t("展开全部")}
         </button>
       ) : null}
     </>

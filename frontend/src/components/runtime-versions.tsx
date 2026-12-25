@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { t } from "../i18n";
 import { fmtAxisDate, fmtNum } from "../lib/format";
 import type { DaemonVersionCurrent, DaemonVersionTimeline, RuntimeList, RuntimeRow, UsageReport } from "../lib/types";
 import { CHART_AXIS, CHART_BAR_RADIUS, CHART_GRID, CHART_TOOLTIP, axisTicks } from "./chart-style";
@@ -77,14 +78,17 @@ export function RuntimeAnalysisCard({
   const shownGroups = showAllTools ? allGroups : allGroups.slice(0, TOOL_PROVIDER_LIMIT);
   return (
     <Card
-      title={<Heading>版本与运行分布</Heading>}
+      title={<Heading>{t("版本与运行分布")}</Heading>}
       extra={
         <span className="text-caption text-muted-foreground">
           {analysis === "version"
             ? view === "daemon"
-              ? fmtNum(currentRows.length) + " 个版本"
-              : fmtNum(allGroups.length) + " 个工具 · " + fmtNum(toolVersionCount) + " 个版本"
-            : `近 ${days} 天`}
+              ? t("{n} 个版本", { n: fmtNum(currentRows.length) })
+              : t("{tools} 个工具 · {versions} 个版本", {
+                  tools: fmtNum(allGroups.length),
+                  versions: fmtNum(toolVersionCount),
+                })
+            : t("近 {days} 天", { days })}
         </span>
       }
     >
@@ -92,29 +96,36 @@ export function RuntimeAnalysisCard({
         value={analysis}
         onChange={onAnalysisChange}
         options={[
-          ["version", "版本分布"],
-          ["runtime", "运行时分布"],
+          ["version", t("版本分布")],
+          ["runtime", t("运行时分布")],
         ]}
       />
       {analysis === "version" ? (
         <div className="mt-3 space-y-2">
           {summary.total > 0 ? (
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-caption">
-              <span className="font-medium text-foreground">当前版本情况</span>
-              <span className="text-muted-foreground">共 {fmtNum(summary.total)} 台</span>
+              <span className="font-medium text-foreground">{t("当前版本情况")}</span>
+              <span className="text-muted-foreground">{t("共 {n} 台", { n: fmtNum(summary.total) })}</span>
               {summary.latestVersion ? (
                 <span>
-                  最新版本 <code className="font-mono">{summary.latestVersion.version}</code> · {fmtNum(summary.latestVersion.count)} 台（
-                  {summary.latestVersion.percent}%）
+                  {t("最新版本 {version} · {count} 台（{percent}%）", {
+                    version: summary.latestVersion.version,
+                    count: fmtNum(summary.latestVersion.count),
+                    percent: summary.latestVersion.percent,
+                  })}
                 </span>
               ) : (
-                <span className="text-muted-foreground">暂无可比较版本</span>
+                <span className="text-muted-foreground">{t("暂无可比较版本")}</span>
               )}
               {summary.otherVersions > 0 ? (
-                <span className="text-muted-foreground">· 其他版本 {fmtNum(summary.otherVersions)} 台</span>
+                <span className="text-muted-foreground">
+                  {t("· 其他版本 {n} 台", { n: fmtNum(summary.otherVersions) })}
+                </span>
               ) : null}
               {summary.custom > 0 ? (
-                <span className="text-muted-foreground">· 自定义 / 未上报 {fmtNum(summary.custom)} 台</span>
+                <span className="text-muted-foreground">
+                  {t("· 自定义 / 未上报 {n} 台", { n: fmtNum(summary.custom) })}
+                </span>
               ) : null}
             </div>
           ) : null}
@@ -124,8 +135,8 @@ export function RuntimeAnalysisCard({
               value={view}
               onChange={switchView}
               options={[
-                ["daemon", "守护进程版本"],
-                ["tool", "工具版本"],
+                ["daemon", t("守护进程版本")],
+                ["tool", t("工具版本")],
               ]}
             />
             {view === "daemon" && versions && versions.days.length > 0 ? (
@@ -133,24 +144,24 @@ export function RuntimeAnalysisCard({
                 value={win}
                 onChange={onWinChange}
                 options={[
-                  ["7", "近 7 天"],
-                  ["30", "近 30 天"],
+                  ["7", t("近 7 天")],
+                  ["30", t("近 30 天")],
                 ]}
               />
             ) : null}
           </div>
           {view === "daemon" ? (
             currentRows.length === 0 && !(versions && versions.days.length) ? (
-              <EmptyState title="还没有运行时上报守护进程版本" />
+              <EmptyState title={t("还没有运行时上报守护进程版本")} />
             ) : versions ? (
               <DaemonVersionChart timeline={versions} win={win} currentTotal={summary.total} />
             ) : loading ? (
-              <p className="mt-3 text-caption text-muted-foreground">正在读取版本历史…</p>
+              <p className="mt-3 text-caption text-muted-foreground">{t("正在读取版本历史…")}</p>
             ) : (
-              <p className="mt-3 text-caption text-muted-foreground">暂时无法读取版本历史，当前版本情况仍可查看。</p>
+              <p className="mt-3 text-caption text-muted-foreground">{t("暂时无法读取版本历史，当前版本情况仍可查看。")}</p>
             )
           ) : allGroups.length === 0 ? (
-            <EmptyState title="还没有运行时上报工具版本" />
+            <EmptyState title={t("还没有运行时上报工具版本")} />
           ) : (
             <>
               {allGroups.length > TOOL_PROVIDER_LIMIT ? (
@@ -161,7 +172,9 @@ export function RuntimeAnalysisCard({
                     onClick={() => setShowAllTools((v) => !v)}
                     className="text-caption text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
                   >
-                    {showAllTools ? "只看前 " + TOOL_PROVIDER_LIMIT + " 个工具" : "展开全部 " + fmtNum(allGroups.length) + " 个工具"}
+                    {showAllTools
+                      ? t("只看前 {n} 个工具", { n: TOOL_PROVIDER_LIMIT })
+                      : t("展开全部 {n} 个工具", { n: fmtNum(allGroups.length) })}
                   </button>
                 </div>
               ) : null}
@@ -191,14 +204,19 @@ export function RuntimeAnalysisCard({
                         </span>
                         <span
                           className="text-caption text-muted-foreground"
-                          title="在用：近 30 天有上报记录；已停用：近 30 天没有上报记录"
+                          title={t("在用：近 30 天有上报记录；已停用：近 30 天没有上报记录")}
                         >
-                          {g.active > 0 ? "在用 " + fmtNum(g.active) + " / 共 " + fmtNum(g.total) + " 台" : "共 " + fmtNum(g.total) + " 台，已停用"}
+                          {g.active > 0
+                            ? t("在用 {active} / 共 {total} 台", { active: fmtNum(g.active), total: fmtNum(g.total) })
+                            : t("共 {total} 台，已停用", { total: fmtNum(g.total) })}
                         </span>
-                        <span className="text-caption text-muted-foreground">{fmtNum(g.versions.length)} 个版本</span>
+                        <span className="text-caption text-muted-foreground">
+                          {t("{n} 个版本", { n: fmtNum(g.versions.length) })}
+                        </span>
                         {main ? (
                           <span className="ml-auto text-caption text-muted-foreground">
-                            主力 <span className="font-mono text-foreground">{shortToolVersion(main.version)}</span> ·{" "}
+                            {t("主力")}{" "}
+                            <span className="font-mono text-foreground">{shortToolVersion(main.version)}</span> ·{" "}
                             {Math.round((main.count / total) * 100)}%
                           </span>
                         ) : null}
@@ -212,17 +230,16 @@ export function RuntimeAnalysisCard({
                               </code>
                               <div
                                 className="flex h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted"
-                                title={
-                                  v.version +
-                                  "：在用 " +
-                                  v.active +
-                                  " 台 / 共 " +
-                                  v.count +
-                                  " 台，首次出现 " +
-                                  (v.firstSeen || "—") +
-                                  "，最后活跃 " +
-                                  (v.lastSeen || "—")
-                                }
+                                title={t(
+                                  "{version}：在用 {active} 台 / 共 {count} 台，首次出现 {first}，最后活跃 {last}",
+                                  {
+                                    version: v.version,
+                                    active: v.active,
+                                    count: v.count,
+                                    first: v.firstSeen || "—",
+                                    last: v.lastSeen || "—",
+                                  },
+                                )}
                               >
                                 <div className="h-full bg-chart-1" style={{ width: (v.active / max) * 100 + "%" }} />
                                 <div className="h-full bg-chart-1/30" style={{ width: ((v.count - v.active) / max) * 100 + "%" }} />
@@ -243,11 +260,11 @@ export function RuntimeAnalysisCard({
             <ul className="mt-3 flex flex-wrap items-center justify-center gap-4 text-caption text-muted-foreground">
               <li className="inline-flex items-center gap-2">
                 <span className="size-2 shrink-0 rounded-sm" style={{ background: "var(--chart-1)" }} aria-hidden="true" />
-                在用
+                {t("在用")}
               </li>
               <li className="inline-flex items-center gap-2">
                 <span className="size-2 shrink-0 rounded-sm" style={{ background: "var(--chart-1)", opacity: 0.3 }} aria-hidden="true" />
-                已停用
+                {t("已停用")}
               </li>
             </ul>
           ) : null}
@@ -257,7 +274,7 @@ export function RuntimeAnalysisCard({
           <RuntimeFleetPanels u={usage} />
         </div>
       ) : (
-        <p className="mt-3 text-caption text-muted-foreground">暂时无法读取运行时分布，请稍后重试。</p>
+        <p className="mt-3 text-caption text-muted-foreground">{t("暂时无法读取运行时分布，请稍后重试。")}</p>
       )}
     </Card>
   );
@@ -377,7 +394,7 @@ export function daemonChartSeries(timeline: DaemonVersionTimeline, windowDays: n
     other: false,
   }));
   if (others > 0) {
-    segments.push({ key: "other", version: "其他版本", color: DAEMON_OTHER_COLOR, other: true });
+    segments.push({ key: "other", version: t("其他版本"), color: DAEMON_OTHER_COLOR, other: true });
   }
   const rows: DaemonChartRow[] = dates.map((date) => {
     const day = byDate.get(date);
@@ -419,7 +436,11 @@ export function snapshotDifferenceNote(timeline: DaemonVersionTimeline, currentT
   const days = [...timeline.days].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   const last = days[days.length - 1];
   if (!last || !last.total || last.total === currentTotal) return "";
-  return `当前版本情况 ${fmtNum(currentTotal)} 台，最近记录日 ${fmtAxisDate(last.date)} 共 ${fmtNum(last.total)} 台（统计时间不同）`;
+  return t("当前版本情况 {current} 台，最近记录日 {date} 共 {last} 台（统计时间不同）", {
+    current: fmtNum(currentTotal),
+    date: fmtAxisDate(last.date),
+    last: fmtNum(last.total),
+  });
 }
 
 function DaemonVersionChart({
@@ -436,7 +457,7 @@ function DaemonVersionChart({
   if (series.rows.length === 0) {
     return (
       <p className="text-caption text-muted-foreground">
-        版本数据从今天开始记录，后续将显示占比变化。
+        {t("版本数据从今天开始记录，后续将显示占比变化。")}
       </p>
     );
   }
@@ -467,14 +488,14 @@ function DaemonVersionChart({
                   return (
                     <div className="rounded-lg border border-surface-border bg-popover px-3 py-2 text-caption shadow-[var(--floating-shadow)]">
                       <div className="mb-1 font-medium">{row.date}</div>
-                      <div className="text-muted-foreground">当天暂无数据</div>
+                      <div className="text-muted-foreground">{t("当天暂无数据")}</div>
                     </div>
                   );
                 }
                 return (
                   <div className="rounded-lg border border-surface-border bg-popover px-3 py-2 text-caption shadow-[var(--floating-shadow)]">
                     <div className="mb-1 font-medium">
-                      {row.date} · 共 {fmtNum(row.total)} 台
+                      {t("{date} · 共 {total} 台", { date: row.date, total: fmtNum(row.total) })}
                     </div>
                     {segments.map((s) => {
                       const count = Number(row[s.key + "_count"] || 0);
@@ -489,12 +510,12 @@ function DaemonVersionChart({
                           <div key={s.key}>
                             <div className="flex items-center gap-1.5">
                               <span className="size-2 shrink-0 rounded-sm" style={{ background: s.color }} />
-                              <span className="truncate">其他版本（{row.otherVersions} 个版本）</span>
+                              <span className="truncate">{t("其他版本（{n} 个版本）", { n: row.otherVersions })}</span>
                               {size}
                             </div>
                             <div className="mt-0.5 ml-3.5 space-y-0.5 text-micro text-muted-foreground">
-                              {row.otherComparableCount > 0 ? <div>其余版本 {fmtNum(row.otherComparableCount)} 台</div> : null}
-                              {row.otherCustomCount > 0 ? <div>自定义 / 未上报 {fmtNum(row.otherCustomCount)} 台</div> : null}
+                              {row.otherComparableCount > 0 ? <div>{t("其余版本 {n} 台", { n: fmtNum(row.otherComparableCount) })}</div> : null}
+                              {row.otherCustomCount > 0 ? <div>{t("自定义 / 未上报 {n} 台", { n: fmtNum(row.otherCustomCount) })}</div> : null}
                             </div>
                           </div>
                         );
@@ -529,13 +550,16 @@ function DaemonVersionChart({
         {segments.map((s) => (
           <li key={s.key} className="inline-flex items-center gap-1.5">
             <span className="size-2 shrink-0 rounded-sm" style={{ background: s.color }} aria-hidden="true" />
-            <span>{s.other ? "其他版本（" + others + " 个）" : s.version}</span>
+            <span>{s.other ? t("其他版本（{n} 个）", { n: others }) : s.version}</span>
           </li>
         ))}
       </ul>
       {series.coveredDays < Number(win) ? (
         <p className="text-center text-caption text-muted-foreground">
-          自 {series.firstSnapshotDate ? fmtAxisDate(series.firstSnapshotDate) : "—"} 起，共 {series.coveredDays} 天
+          {t("自 {date} 起，共 {days} 天", {
+            date: series.firstSnapshotDate ? fmtAxisDate(series.firstSnapshotDate) : "—",
+            days: series.coveredDays,
+          })}
         </p>
       ) : null}
       {differenceNote ? <p className="text-center text-caption text-muted-foreground">{differenceNote}</p> : null}
@@ -548,7 +572,7 @@ function DaemonVersionChart({
 export function versionRows(items: RuntimeRow[]) {
   const byVersion = new Map<string, { version: string; count: number; online: number }>();
   for (const r of items) {
-    const version = (r.version || "").trim() || "未上报";
+    const version = (r.version || "").trim() || t("未上报");
     const cur = byVersion.get(version) || { version, count: 0, online: 0 };
     cur.count += 1;
     if (r.status === "online") cur.online += 1;
@@ -594,7 +618,7 @@ export type DaemonVersionRow = {
 
 /** 快照里的版本键：去前导 v 后归并，空版本记「未上报」。 */
 function versionKey(v?: string | null) {
-  return normalizeVersion(v || "") || "未上报";
+  return normalizeVersion(v || "") || t("未上报");
 }
 
 /**
@@ -659,9 +683,9 @@ export function daemonVersionRows(items: RuntimeRow[], now = Date.now()): Daemon
   for (const r of fleetInstanceRows(items)) {
     const reported = (r.version || "").trim();
     // 归一后做 key：v 前缀不同的同一版本合并成一行，显示用首次见到的原始写法。
-    const key = reported ? normalizeVersion(reported) : "未上报";
+    const key = reported ? normalizeVersion(reported) : t("未上报");
     const seen = r.last_seen_at ? new Date(r.last_seen_at).getTime() : 0;
-    const cur = byVersion.get(key) || { version: reported || "未上报", count: 0, active: 0, lastSeen: "", last: 0 };
+    const cur = byVersion.get(key) || { version: reported || t("未上报"), count: 0, active: 0, lastSeen: "", last: 0 };
     cur.count += 1;
     if (seen >= cutoff) cur.active += 1;
     if (seen > cur.last) cur.last = seen;

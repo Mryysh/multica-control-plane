@@ -1,4 +1,5 @@
 // 运行时订阅额度：详情卡片（全部窗口）与列表状态列的紧凑摘要。
+import { t } from "../i18n";
 import { fmtTime } from "../lib/format";
 import {
   describeRateLimits,
@@ -30,13 +31,13 @@ const TONE_TEXT: Record<RateLimitTone, string> = {
 
 export function RateLimitSection({ rateLimits, provider }: { rateLimits?: RuntimeRateLimits | null; provider: string }) {
   if (!runtimeReportsRateLimits(provider)) return null;
-  const title = <Heading>订阅额度</Heading>;
+  const title = <Heading>{t("订阅额度")}</Heading>;
   if (!rateLimits) {
     return (
       <Card title={title}>
-        <p className="text-body font-medium">还没有额度数据</p>
+        <p className="text-body font-medium">{t("还没有额度数据")}</p>
         <p className="mt-1 text-caption text-muted-foreground">
-          该运行时下次执行运行时会自动记录。API Key 账号没有套餐额度。
+          {t("该运行时下次执行运行时会自动记录。API Key 账号没有套餐额度。")}
         </p>
       </Card>
     );
@@ -46,10 +47,10 @@ export function RateLimitSection({ rateLimits, provider }: { rateLimits?: Runtim
   return (
     <Card
       title={title}
-      extra={<span className="text-caption text-muted-foreground">{plan}更新于 {fmtTime(rateLimits.observed_at)}</span>}
+      extra={<span className="text-caption text-muted-foreground">{plan}{t("更新于 {time}", { time: fmtTime(rateLimits.observed_at) })}</span>}
     >
       {views.length === 0 ? (
-        <p className="text-caption text-muted-foreground">最近一次上报中没有可显示的额度信息。</p>
+        <p className="text-caption text-muted-foreground">{t("最近一次上报中没有可显示的额度信息。")}</p>
       ) : (
         <ul className="space-y-3">
           {views.map((view, i) => {
@@ -88,12 +89,11 @@ export function RateLimitSection({ rateLimits, provider }: { rateLimits?: Runtim
       )}
       {rateLimits.credits ? (
         <p className="mt-3 border-t border-border pt-2 text-caption text-muted-foreground">
-          Credits：
           {rateLimits.credits.unlimited
-            ? "不限"
+            ? t("Credits：不限")
             : rateLimits.credits.has_credits
-              ? "余额 " + rateLimits.credits.balance
-              : "无"}
+              ? t("Credits：余额 {balance}", { balance: rateLimits.credits.balance })
+              : t("Credits：无")}
         </p>
       ) : null}
     </Card>
@@ -107,7 +107,12 @@ export function RateLimitBadge({ rateLimits, provider }: { rateLimits?: RuntimeR
   if (!tight) return null;
   const usage = rateLimitUsageText(tight);
   if (!usage) return null;
-  const text = tight.limited ? "额度已触顶" : "额度 " + rateLimitShortLabel(tight.window) + " " + Math.round(tight.used ?? 0) + "%";
+  const text = tight.limited
+    ? t("额度已触顶")
+    : t("额度 {window} {percent}%", {
+        window: rateLimitShortLabel(tight.window),
+        percent: Math.round(tight.used ?? 0),
+      });
   const tone = tight.tone === "critical" ? "text-destructive" : tight.tone === "warning" ? "text-warning-strong" : "text-muted-foreground";
   return (
     <span className={"mt-0.5 block whitespace-nowrap text-caption " + tone} title={rateLimitVerdict(tight) || usage}>

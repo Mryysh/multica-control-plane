@@ -3,15 +3,16 @@ import { buildRunTimeline, type RunTimelineBar } from "../lib/run-timeline";
 import { fmtDur, fmtNum, fmtUsd } from "../lib/format";
 import type { TaskRun } from "../lib/types";
 import { cn } from "./ui";
+import { t } from "../i18n";
 
 const STATUS_LABEL: Record<string, string> = {
-  completed: "完成",
-  failed: "失败",
-  cancelled: "取消",
+  completed: t("完成"),
+  failed: t("失败"),
+  cancelled: t("取消"),
 };
 
 function statusLabel(status: string) {
-  return STATUS_LABEL[status] || status || "运行";
+  return STATUS_LABEL[status] || status || t("运行");
 }
 
 function barColor(status: string) {
@@ -28,14 +29,14 @@ export function RunTimeline({ runs, onSelect }: { runs: TaskRun[]; onSelect?: (r
     .flatMap((lane) => lane.bars)
     .find((bar) => bar.runId === activeId);
   return (
-    <section className="rounded-xl border border-surface-border p-4" aria-label="运行时间线">
+    <section className="rounded-xl border border-surface-border p-4" aria-label={t("运行时间线")}>
       <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="text-label font-medium">运行时间线</h3>
-          <p className="text-caption text-muted-foreground">按智能体分行，横轴为时间，条宽为运行时长；共 {timeline.totalRuns} 次运行。</p>
+          <h3 className="text-label font-medium">{t("运行时间线")}</h3>
+          <p className="text-caption text-muted-foreground">{t("按智能体分行，横轴为时间，条宽为运行时长；共 {n} 次运行。", { n: timeline.totalRuns })}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3 text-caption text-muted-foreground">
-          {[["completed", "完成"], ["failed", "失败"], ["cancelled", "取消"]].map(([status, label]) => (
+          {[["completed", t("完成")], ["failed", t("失败")], ["cancelled", t("取消")]].map(([status, label]) => (
             <span key={status} className="inline-flex items-center gap-1.5">
               <span className="size-2 rounded-sm" style={{ background: barColor(status) }} />
               {label}
@@ -77,17 +78,13 @@ export function RunTimeline({ runs, onSelect }: { runs: TaskRun[]; onSelect?: (r
                     <button
                       key={bar.runId}
                       type="button"
-                      aria-label={
-                        bar.agentName +
-                        " · " +
-                        statusLabel(bar.status) +
-                        " · " +
-                        bar.startLabel +
-                        " 至 " +
-                        bar.endLabel +
-                        "，耗时 " +
-                        fmtDur(bar.durationSeconds)
-                      }
+                      aria-label={t("{agent} · {status} · {start} 至 {end}，耗时 {dur}", {
+                        agent: bar.agentName,
+                        status: statusLabel(bar.status),
+                        start: bar.startLabel,
+                        end: bar.endLabel,
+                        dur: fmtDur(bar.durationSeconds),
+                      })}
                       title={bar.agentName + " · " + statusLabel(bar.status) + " · " + bar.startLabel + "–" + bar.endLabel + " · " + fmtDur(bar.durationSeconds)}
                       className={cn(
                         "absolute top-1/2 h-4 -translate-y-1/2 cursor-pointer rounded-sm opacity-90 transition-opacity hover:opacity-100 focus-visible:ring-2 focus-visible:ring-foreground/60 focus-visible:outline-none",
@@ -115,11 +112,16 @@ export function RunTimeline({ runs, onSelect }: { runs: TaskRun[]; onSelect?: (r
       <p className="mt-2 min-h-4 text-caption tabular-nums text-muted-foreground" aria-live="polite">
         {activeBar ? (
           <>
-            {activeBar.agentName} · {statusLabel(activeBar.status)} · {activeBar.startLabel}–{activeBar.endLabel} · 耗时{" "}
-            {fmtDur(activeBar.durationSeconds)}
+            {t("{agent} · {status} · {start}–{end} · 耗时 {dur}", {
+              agent: activeBar.agentName,
+              status: statusLabel(activeBar.status),
+              start: activeBar.startLabel,
+              end: activeBar.endLabel,
+              dur: fmtDur(activeBar.durationSeconds),
+            })}
             {activeBar.run.has_usage
               ? " · " + fmtNum(activeBar.run.total_tokens) + " Token · " + fmtUsd(activeBar.run.cost_usd)
-              : " · 未上报用量"}
+              : t(" · 未上报用量")}
           </>
         ) : null}
       </p>
