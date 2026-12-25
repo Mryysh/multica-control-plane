@@ -60,7 +60,7 @@ const CSV_HEADERS = [
   "Token",
   "费用",
   "单次成功成本",
-  "Skill",
+  "技能",
   "MCP",
   "标签",
 ];
@@ -95,7 +95,7 @@ function BindingSummary({ agent }: { agent: AgentRow }) {
   const skills = agent.skills || [];
   const mcp = agent.mcp_servers || [];
   const squads = agent.squads || [];
-  const summary = [skills.length ? `Skill ${skills.length}` : "", mcp.length ? `MCP ${mcp.length}` : ""].filter(Boolean);
+  const summary = [skills.length ? `技能 ${skills.length}` : "", mcp.length ? `MCP ${mcp.length}` : ""].filter(Boolean);
   const sub = [squads.length ? `小队 ${squads.join("、")}` : "", agent.template_name ? `模板 ${agent.template_name}` : ""]
     .filter(Boolean)
     .join(" · ");
@@ -215,11 +215,11 @@ function AgentProfileModal({
           <h3 className="mb-2 text-label font-medium text-foreground">绑定资产</h3>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <div className="mb-1 text-caption text-muted-foreground">Skill（{skills.length}）</div>
+              <div className="mb-1 text-caption text-muted-foreground">技能（{skills.length}）</div>
               {skills.length ? (
                 <ChipList items={skills} />
               ) : (
-                <span className="text-caption text-muted-foreground">未绑定 Skill</span>
+                <span className="text-caption text-muted-foreground">未绑定技能</span>
               )}
             </div>
             <div>
@@ -343,7 +343,7 @@ export function AgentsPage({ days, reload, noCache, onNavigate, query, onQuery }
       label: "绑定",
       width: "12%",
       sort: (a) => (a.skills?.length || 0) + (a.mcp_servers?.length || 0),
-      hint: "只统计已启用的 Skill 与 MCP 绑定；副文案是所属小队与来源模板。",
+      hint: "只统计已启用的技能与 MCP 绑定；副文案是所属小队与来源模板。",
       cell: (a) => <BindingSummary agent={a} />,
     },
   ];

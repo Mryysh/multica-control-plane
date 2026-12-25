@@ -645,7 +645,7 @@ export function App() {
             );
           })}
         </nav>
-        <UserMenu user={me?.user ?? ""} roleLabel={me?.role_label} theme={theme} onTheme={setTheme} />
+        <UserMenu user={me?.entry === "demo" ? "演示用户" : (me?.user ?? "")} roleLabel={me?.role_label} theme={theme} onTheme={setTheme} />
       </aside>
       {/* scrollbar-gutter: stable：内容超高的页面会出现 15px 经典滚动条，
           导致卡片宽度在 1137 / 1152 之间跳变、切页时整页左右抖动。
