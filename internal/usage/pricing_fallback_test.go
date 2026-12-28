@@ -75,7 +75,7 @@ func TestOverlayFallbackMatchLayers(t *testing.T) {
 		"moonshotai/kimi-k3":         {Input: 2, Output: 6},
 		"deepseek/deepseek-v4-flash": {Input: 0.14, Output: 0.28},
 		"x-ai/grok-4.7":              {Input: 3, Output: 15},
-		"demo-catalog/model-preview":        {Input: 0.8, Output: 3.2},
+		"demo-catalog/model-preview": {Input: 0.8, Output: 3.2},
 		"cursor/grok-4.7-high":       {Input: 99, Output: 99},
 	}})
 	defer SetPriceOverlay(PriceOverlay{})

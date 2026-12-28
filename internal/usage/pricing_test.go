@@ -174,14 +174,14 @@ func TestCollectUnmapped(t *testing.T) {
 func TestUnmappedKind(t *testing.T) {
 	cases := map[string]string{
 		"antigravity/gemini-pro-orchestrator": UnmappedKindModel,
-		"codebuddy/model-std":                    UnmappedKindModel,
+		"codebuddy/model-std":                 UnmappedKindModel,
 		"mcode/unknown":                       UnmappedKindUnreported,
 		"opencode/unknown":                    UnmappedKindUnreported,
 		"cursor/auto":                         UnmappedKindUnreported,
 		"unknown":                             UnmappedKindUnreported,
 		"":                                    UnmappedKindUnreported,
-		"demo/group/custom-failover":            UnmappedKindGateway,
-		"demo/group/research-failover":          UnmappedKindGateway,
+		"demo/group/custom-failover":          UnmappedKindGateway,
+		"demo/group/research-failover":        UnmappedKindGateway,
 		"group/glm53-failover":                UnmappedKindGateway,
 	}
 	for key, want := range cases {
@@ -197,7 +197,7 @@ func TestUnmappedKind(t *testing.T) {
 	wantKinds := map[string]string{
 		"antigravity/gemini-pro-orchestrator": UnmappedKindModel,
 		"mcode/unknown":                       UnmappedKindUnreported,
-		"demo/group/custom-failover":            UnmappedKindGateway,
+		"demo/group/custom-failover":          UnmappedKindGateway,
 	}
 	if len(got) != len(wantKinds) {
 		t.Fatalf("got %#v", got)
@@ -229,11 +229,11 @@ func TestAliasBindsUsageKeyToPriceRow(t *testing.T) {
 	})
 	defer SetPriceOverlay(PriceOverlay{})
 
-	m, ok := Explain("group/glm53-failover", "pi")
+	m, ok := Explain("group/glm53-failover", "demo")
 	if !ok || m.How != HowAlias || m.CatalogKey != "z-ai/glm-5.3" || m.Input != 1.5 {
 		t.Fatalf("别名未生效: %+v ok=%v", m, ok)
 	}
-	if !IsPriced("group/glm53-failover", "pi") {
+	if !IsPriced("group/glm53-failover", "demo") {
 		t.Fatal("别名绑定的用量名应算已定价")
 	}
 	if got := CollectUnmapped([]Priceable{{Provider: "demo", Model: "group/glm53-failover", InputTokens: 10}}); len(got) != 0 {
@@ -315,7 +315,7 @@ func TestSuggestPriceKeys(t *testing.T) {
 	SetPriceOverlay(PriceOverlay{Rates: map[string]Rate{
 		"demo-catalog/model":       {Input: 0.8, Output: 2.5},
 		"demo-catalog/model-flash": {Input: 0.3, Output: 1},
-		"zai/glm-5.3":       {Input: 1.5, Output: 4.5},
+		"zai/glm-5.3":              {Input: 1.5, Output: 4.5},
 	}})
 	defer SetPriceOverlay(PriceOverlay{})
 

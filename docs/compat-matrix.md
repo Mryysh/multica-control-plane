@@ -36,7 +36,7 @@
 - 上游服务：最新 main 二进制运行在 127.0.0.1:18080，/health、/readyz 返回 200
 - 只读账号：5435 新建 multica_ro，仅授权 CONNECT / USAGE / SELECT；INSERT / UPDATE / DELETE 均返回 permission denied；控制面以该 DSN + DB_READONLY_SESSION=true 启动
 - 联调数据：通过官方 API 开发登录创建 2 个用户、2 个工作区、labels / skills / agents 及绑定；SQL 测试数据包含 3 个 runtime、3 个 project、2 个 squad、15 个 issue、14 个任务及 task_usage / task_usage_hourly、7 天 client_usage_daily
-- 控制面真实模式（127.0.0.1:8091 → 5435 / 5434）：登录 303、未登录 401、注销后 401、CSRF 跨站写 403 / 同源写 200 均通过；/api/legacy 返回 404
+- 控制面真实模式（127.0.0.1:8091 → 5435 / 5434）：登录 303、未登录 401、注销后 401、CSRF 跨站写 403 / 同源写 200 均通过
 - 写接口：access add / list / delete / re-add、exports、prices upsert / import / delete（被别名引用时 409 保护）、别名 upsert + delete、不计价 upsert + delete 均通过并写审计
 - 接口：overview、workspaces、projects、projects/{id}/progress、agents、members、members/{id}、filter-options、usage、errors、runtimes、daemon-versions、clients、runs、runs/{id}、runtimes/{id}、search、access、prices、prices/aliases、prices/ignored、audit、audit/export、ops、monitor 全部 200
 - 数值核对：task_usage 与 task_usage_hourly Token 合计均 413,050；/api/usage total_tokens=413,050、cost_usd_ticks=65,800,000,000；overview progress scope=14（全部事项 15 条，含 1 条已取消）、completed=4；errors 失败 5（timeout 2 / rate_limit 1 / runtime 1 / agent 1）；ops 实例、队列、一致性与跨维度核对在验收时点均为 ok

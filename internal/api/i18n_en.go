@@ -146,17 +146,11 @@ var demoEnglish = map[string]string{
 	"最近一条记录在不到 1 分钟前；没有新记录不代表采集故障": "Last record less than 1 min ago; no new records does not mean collection has failed",
 	"明细汇总 13.6M，页面显示 40.4M，多计 196%。原因为历史统计存在重复计算，算法调整后该时段未重新汇总，费用与 Token 高于实际值。需由 Multica 侧重新汇总该时段数据。": "Detail total 13.6M; page shows 40.4M, overcounting by 196%. Historical duplicate counting was not re-rolled up for this period after the algorithm change, so cost and tokens are higher than actual. Ask the Multica side to re-roll-up this period.",
 	"五个分类汇总一致（5.7M Token）。": "All five dimension totals match (5.7M tokens).",
-	"研报助手":    "Investment research assistant",
-	"示例工作区 A":  "Sample R&D space",
-	"示例工作区 C":    "Ops space",
-	"示例工作区 D":    "Trial space",
-	"孙七":      "Sun Qi",
-	"周八":      "Zhou Ba",
-	"吴九":      "Wu Jiu",
-	"郑十":      "Zheng Shi",
-	"示例工作区 A": "Sample Workspace A",
-	"示例工作区 C小队":  "Ops on-call squad",
-	"示例工作区 C":    "Ops on-call",
+	"孙七":     "Sun Qi",
+	"周八":     "Zhou Ba",
+	"吴九":     "Wu Jiu",
+	"郑十":     "Zheng Shi",
+	"示例工作区 C小队": "Ops on-call squad",
 }
 
 var opsSegmentEnglish = map[string]string{

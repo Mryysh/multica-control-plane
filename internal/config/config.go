@@ -107,6 +107,11 @@ func Load() (Config, error) {
 		if len(rawSecret) < minSessionSecretLen || rawSecret == "CHANGE_ME" {
 			return Config{}, fmt.Errorf("APP_ENV=production 必须设置 SESSION_SECRET（至少 %d 字符的高熵随机串，例如 openssl rand -base64 48）", minSessionSecretLen)
 		}
+		for _, account := range cfg.AdminAccounts {
+			if strings.EqualFold(strings.TrimSpace(account.Password), "CHANGE_ME") {
+				return Config{}, fmt.Errorf("APP_ENV=production 不允许 ADMIN_ACCOUNTS 使用占位密码 CHANGE_ME；请设置真实密码，或改用 OIDC / API_TOKEN")
+			}
+		}
 	}
 	cfg.SessionSecret = deriveSessionSecret(rawSecret, cfg.DashboardToken, cfg.AdminAccounts)
 	return cfg, nil

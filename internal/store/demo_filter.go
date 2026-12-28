@@ -43,7 +43,7 @@ func demoInternalSquadID(id string) string {
 var demoProjectWorkspace = map[string]string{
 	"p-1": "示例工作区 A",
 	"p-2": "示例工作区 A",
-	"p-3": "研报助手",
+	"p-3": "示例工作区 B",
 }
 
 var demoSquadMembers = map[string][]string{
@@ -57,11 +57,11 @@ func (DemoStore) FilterOptions(context.Context) (FilterOptions, error) {
 		Projects: []FilterProject{
 			{ID: demoFilterProject1, Name: "企业管理看板", WorkspaceID: "ws-1", Workspace: "示例工作区 A"},
 			{ID: demoFilterProject2, Name: "智能体编排", WorkspaceID: "ws-1", Workspace: "示例工作区 A"},
-			{ID: demoFilterProject3, Name: "研报摘要", WorkspaceID: "ws-2", Workspace: "研报助手"},
+			{ID: demoFilterProject3, Name: "研报摘要", WorkspaceID: "ws-2", Workspace: "示例工作区 B"},
 		},
 		Squads: []FilterSquad{
 			{ID: demoFilterSquad1, Name: "平台研发小队", WorkspaceID: "ws-1", Workspace: "示例工作区 A"},
-			{ID: demoFilterSquad2, Name: "研报流水线小队", WorkspaceID: "ws-2", Workspace: "研报助手"},
+			{ID: demoFilterSquad2, Name: "研报流水线小队", WorkspaceID: "ws-2", Workspace: "示例工作区 B"},
 			{ID: demoFilterSquad3, Name: "示例工作区 C小队", WorkspaceID: "ws-3", Workspace: "示例工作区 C"},
 		},
 	}, nil
