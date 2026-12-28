@@ -48,7 +48,7 @@ To preview demo data without a database, keep `DEMO_MODE=1` in `.env.local`; dem
 
 ### Local development (WSL2 Ubuntu / Linux)
 
-Requirements: Go 1.25+, Node 24 (see `.nvmrc`, nvm recommended), GNU make, Docker.
+Requirements: Go 1.27+, Node 24 (see `.nvmrc`, nvm recommended), GNU make, Docker.
 
 ```bash
 cp .env.example .env.local

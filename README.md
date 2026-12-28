@@ -48,7 +48,7 @@ docker compose up -d --build
 
 ### 本地开发（WSL2 Ubuntu / Linux）
 
-依赖：Go 1.25+、Node 24（`.nvmrc`，建议 nvm）、GNU make、Docker。
+依赖：Go 1.27+、Node 24（`.nvmrc`，建议 nvm）、GNU make、Docker。
 
 ```bash
 cp .env.example .env.local

@@ -4,7 +4,7 @@ Thanks for contributing to Multica Control Plane.
 
 ## Development setup
 
-Requirements: Go 1.25+, Node 24 (see `.nvmrc`; nvm recommended), GNU make, Docker for the local databases, and an upstream Multica checkout for compatibility work.
+Requirements: Go 1.27+, Node 24 (see `.nvmrc`; nvm recommended), GNU make, Docker for the local databases, and an upstream Multica checkout for compatibility work.
 
 ```bash
 cp .env.example .env.local
