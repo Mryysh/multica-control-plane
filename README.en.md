@@ -6,6 +6,14 @@ An open-source governance control plane for self-hosted [Multica](https://github
 
 > This project is not affiliated with Index Labs or the Multica team. It is built for the Multica ecosystem; Multica is a trademark of its respective owner.
 
+## Screenshots
+
+Overview and Ops monitor in demo mode (`DEMO_MODE=1`, built-in sample data):
+
+![Overview](docs/screenshots/overview-en.png)
+
+![Ops monitor](docs/screenshots/ops-en.png)
+
 ## Features
 
 - **Cross-workspace observability**: overview, statistics (usage / errors), runs, workspaces, projects, members, agents, runtimes, and clients
@@ -44,10 +52,12 @@ Requirements: Go 1.25+, Node 24 (nvm recommended, see `.nvmrc`), GNU make, Docke
 ```bash
 cp .env.example .env.local
 make doctor        # check toolchain and ports
-make demo          # demo mode, no database: http://127.0.0.1:8091
+make demo          # auto-builds the frontend on first run; demo mode, no database: http://127.0.0.1:8091
 make run           # start control-db (:5434) and run the service using .env.local
 make ci            # gofmt / go vet / go test + frontend lint / typecheck / vitest / i18n check
 ```
+
+If the embedded frontend is missing, `make demo` / `make run` run `make web` once automatically. When changing the frontend, run `make web` explicitly or use `cd frontend && npm run dev` (Vite proxies `/api` to 8091).
 
 ## Configuration
 
@@ -57,7 +67,7 @@ make ci            # gofmt / go vet / go test + frontend lint / typecheck / vite
 | `DEMO_MODE` | `1` uses in-memory sample data without any database; forbidden in production |
 | `MULTICA_READ_DATABASE_URL` | Multica read-only connection string (read-only account / replica / stable view); create a read-only account on the Multica database first |
 | `CONTROL_DATABASE_URL` | Control-plane database connection string (default `postgres://control:control@127.0.0.1:5434/control?sslmode=disable`) |
-| `ADMIN_ACCOUNTS` | Local admins, comma-separated `user:pass`; prefer OIDC in production |
+| `ADMIN_ACCOUNTS` | Local admins, comma-separated `user:pass`; placeholder password `CHANGE_ME` is rejected when `APP_ENV=production`; prefer OIDC in production |
 | `API_TOKEN` | Optional Bearer token for scripts / automation (admin equivalent; legacy name `DASHBOARD_TOKEN`) |
 | `SESSION_SECRET` | Session signing secret; required and ≥32 characters when `APP_ENV=production` |
 | `SESSION_TTL_HOURS` | Absolute session lifetime, default 12 hours |

@@ -62,7 +62,7 @@ func (DemoStore) FilterOptions(context.Context) (FilterOptions, error) {
 		Squads: []FilterSquad{
 			{ID: demoFilterSquad1, Name: "平台研发小队", WorkspaceID: "ws-1", Workspace: "示例工作区 A"},
 			{ID: demoFilterSquad2, Name: "研报流水线小队", WorkspaceID: "ws-2", Workspace: "示例工作区 B"},
-			{ID: demoFilterSquad3, Name: "示例工作区 C小队", WorkspaceID: "ws-3", Workspace: "示例工作区 C"},
+			{ID: demoFilterSquad3, Name: "运维值班小队", WorkspaceID: "ws-3", Workspace: "示例工作区 C"},
 		},
 	}, nil
 }

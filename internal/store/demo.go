@@ -396,7 +396,7 @@ func (d DemoStore) Usage(_ context.Context, days int, filter ReportFilter) (Usag
 		BySquad: []NamedUsage{
 			{ID: "sq-1", Name: "平台研发小队", TotalTokens: 1_240_000, CostUSD: 17.2, RunSeconds: 13_800, Tasks: 72, FailedTasks: 1},
 			{ID: "sq-2", Name: "研报流水线小队", TotalTokens: 520_000, CostUSD: 7.6, RunSeconds: 5_040, Tasks: 34, FailedTasks: 2},
-			{ID: "sq-3", Name: "示例工作区 C小队", TotalTokens: 180_000, CostUSD: 2.2, RunSeconds: 3_060, Tasks: 12},
+			{ID: "sq-3", Name: "运维值班小队", TotalTokens: 180_000, CostUSD: 2.2, RunSeconds: 3_060, Tasks: 12},
 			{ID: "(none)", Name: "(独立运行)", TotalTokens: 320_000, CostUSD: 4.3, RunSeconds: 3_840, Tasks: 26, FailedTasks: 1, TasksWithoutUsage: 3},
 		},
 		SquadMembers: []SquadMemberUsage{

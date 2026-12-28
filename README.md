@@ -6,6 +6,14 @@
 
 > 本项目与 Index Labs / Multica 官方无关联，基于 Multica 生态构建；Multica 是其各自权利人的商标。
 
+## 界面截图
+
+演示模式（`DEMO_MODE=1`，内置样例数据）下的总览与运行监控：
+
+![总览](docs/screenshots/overview-zh.png)
+
+![运行监控](docs/screenshots/ops-zh.png)
+
 ## 功能
 
 - **跨工作区观测**：总览、统计（用量 / 错误）、运行记录、工作区、模块、成员、智能体、运行时、客户端
@@ -44,10 +52,12 @@ docker compose up -d --build
 ```bash
 cp .env.example .env.local
 make doctor        # 检查工具链与端口
-make demo          # 演示模式，不连库：http://127.0.0.1:8091
+make demo          # 首次自动构建前端；演示模式不连库：http://127.0.0.1:8091
 make run           # 启动 control-db（:5434）并运行服务（读取 .env.local）
-make ci            # gofmt / go vet / go test + 前端 lint / typecheck / vitest
+make ci            # gofmt / go vet / go test + 前端 lint / typecheck / vitest / i18n check
 ```
+
+前端产物缺失时 `make demo` / `make run` 会自动执行一次 `make web`；只改前端时可单独运行 `make web`，或用 `cd frontend && npm run dev` 启动 Vite 开发服务器（`/api` 代理到 8091）。
 
 ## 配置
 
@@ -57,7 +67,7 @@ make ci            # gofmt / go vet / go test + 前端 lint / typecheck / vitest
 | `DEMO_MODE` | `1` 时使用内存样例数据，不连任何数据库；生产禁止 |
 | `MULTICA_READ_DATABASE_URL` | Multica 只读连接串（只读账号 / 只读副本 / 稳定视图）；本地快速开始前请先在 Multica 库上设置只读账号 |
 | `CONTROL_DATABASE_URL` | 控制面自有库连接串（默认 `postgres://control:control@127.0.0.1:5434/control?sslmode=disable`） |
-| `ADMIN_ACCOUNTS` | 本地管理员，`user:pass` 逗号分隔；生产环境建议配合 OIDC 使用 |
+| `ADMIN_ACCOUNTS` | 本地管理员，`user:pass` 逗号分隔；`APP_ENV=production` 时拒绝占位密码 `CHANGE_ME`，建议配合 OIDC 使用 |
 | `API_TOKEN` | 可选，Bearer 访问令牌（脚本 / 自动化，等效管理员；兼容旧名 `DASHBOARD_TOKEN`） |
 | `SESSION_SECRET` | 会话签名密钥；`APP_ENV=production` 时必填且 ≥32 字符 |
 | `SESSION_TTL_HOURS` | 会话绝对有效期，默认 12 小时 |

@@ -60,5 +60,6 @@ from `.nvmrc` and rejects Windows Node under `/mnt/*`.
 
 ## Releases
 
-Releases are tagged `v0.x.y`; release builds run `make web`, `make ci`, and
-produce binaries / Docker images via GitHub Actions. See `docs/architecture.md`.
+Releases are tagged `v0.x.y`. Release builds run `make web`, `make ci`, and
+produce the single binary and Docker image from the tagged commit. Publishing is
+handled manually until a release workflow is added. See `docs/architecture.md`.

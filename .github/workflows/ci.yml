@@ -43,6 +43,9 @@ jobs:
       - name: typecheck
         working-directory: frontend
         run: npm run typecheck
+      - name: i18n check
+        working-directory: frontend
+        run: npm run i18n:check
       - name: test
         working-directory: frontend
         run: npm test
@@ -54,3 +57,9 @@ jobs:
         with:
           name: web-assets
           path: cmd/controlplane/web
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: verify embedded build
+        run: go build -o /tmp/controlplane ./cmd/controlplane

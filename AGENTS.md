@@ -4,7 +4,7 @@
 - `make doctor`：检查工具链、Node、Docker 与端口。
 - `make demo`：演示模式，内存数据，不连库（:8091）。
 - `make run`：启动 control-db（:5434）+ 服务（:8091，读取 `.env.local`）。
-- `make ci`：gofmt / go vet / go test + 前端 lint / typecheck / vitest。
+- `make ci`：gofmt / go vet / go test + 前端 lint / typecheck / vitest / i18n check。
 - `make web` / `make build`：构建前端（写入 `cmd/controlplane/web`）/ 单二进制 `.bin/multica-control-plane`。
 - `make compat-db` / `make compat`：纯净上游库与只读兼容探针。
 
