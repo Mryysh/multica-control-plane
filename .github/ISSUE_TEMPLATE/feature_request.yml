@@ -1,0 +1,58 @@
+name: "Feature Request"
+description: Suggest a new feature or improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This project is an unofficial, read-only governance console for self-hosted Multica. Do not include secrets, tokens, internal URLs, or customer data. For feature requests about Multica itself, use https://github.com/multica-ai/multica/issues
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, what gets in the way, and who is affected?
+      placeholder: |
+        When I try to ..., I have to ... / cannot ..., which means ...
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What outcome would solve this problem?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal (optional)
+      description: If you have an idea, explain the high-level design and why it would help.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives (optional)
+      description: Other approaches or workarounds you considered.
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots (optional)
+      description: Screenshots, mockups, or sketches that help explain the problem or idea.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Which part of the control plane is this about?
+      options:
+        - Overview / stats / errors
+        - Runs / tasks
+        - Members / agents / workspaces / projects
+        - Runtimes / clients
+        - Pricing / cost attribution
+        - Access list / audit / login & OIDC
+        - Ops monitor
+        - Self-hosting / deployment
+        - Docs
+        - Other / not sure
+    validations:
+      required: true
