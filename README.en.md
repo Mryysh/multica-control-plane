@@ -39,12 +39,12 @@ Frontend lives in `frontend/` (React 19, Vite, Tailwind CSS 4); backend lives in
 
 ```bash
 cp .env.example .env.local
-# Edit .env.local: configure MULTICA_READ_DATABASE_URL, ADMIN_ACCOUNTS, or OIDC
+# Demo mode starts as-is; for a real database configure MULTICA_READ_DATABASE_URL and ADMIN_ACCOUNTS or OIDC
 docker compose up -d --build
 # Open http://localhost:8091
 ```
 
-To preview demo data without a database, keep `DEMO_MODE=1` in `.env.local`.
+To preview demo data without a database, keep `DEMO_MODE=1` in `.env.local`; demo mode requires no sign-in when no login method is configured.
 
 ### Local development (WSL2 Ubuntu / Linux)
 

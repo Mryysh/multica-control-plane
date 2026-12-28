@@ -39,12 +39,12 @@
 
 ```bash
 cp .env.example .env.local
-# 编辑 .env.local：配置 MULTICA_READ_DATABASE_URL、ADMIN_ACCOUNTS 或 OIDC
+# 演示模式可直接启动；接入真实库时配置 MULTICA_READ_DATABASE_URL 与 ADMIN_ACCOUNTS 或 OIDC
 docker compose up -d --build
 # 访问 http://localhost:8091
 ```
 
-未接入真实库时可在 `.env.local` 中保留 `DEMO_MODE=1` 预览演示数据。
+未接入真实库时可在 `.env.local` 中保留 `DEMO_MODE=1` 预览演示数据；演示模式未配置登录方式时无需登录。
 
 ### 本地开发（WSL2 Ubuntu / Linux）
 
