@@ -13,6 +13,7 @@ import (
 
 	"github.com/mryysh/multica-control-plane/internal/appdb"
 	"github.com/mryysh/multica-control-plane/internal/applog"
+	"github.com/mryysh/multica-control-plane/internal/i18n"
 )
 
 // 统一审计的动作目录。前端筛选、文档和测试都用这一份，避免各写一套字符串。
@@ -152,8 +153,13 @@ func (s *Server) auditExport(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="audit-%s.csv"`, time.Now().UTC().Format("20060102")))
 	_, _ = w.Write([]byte("\xEF\xBB\xBF"))
+	headers := []string{"操作", "操作内容", "操作人", "操作入口", "IP 地址", "操作时间", "结果", "原因", "请求编号", "详情"}
+	localize := i18n.FromContext(r.Context()) == i18n.En
+	if localize {
+		headers = []string{"Action", "Target", "Actor", "Entry point", "IP address", "Time", "Result", "Reason", "Request ID", "Detail"}
+	}
 	cw := csv.NewWriter(w)
-	_ = cw.Write([]string{"操作", "操作内容", "操作人", "操作入口", "IP 地址", "操作时间", "结果", "原因", "请求编号", "详情"})
+	_ = cw.Write(headers)
 	rows := 0
 	for {
 		page, err := s.db().AuditLog(r.Context(), q)
@@ -163,9 +169,14 @@ func (s *Server) auditExport(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		for _, e := range page.Items {
+			object, detail := e.Object, e.Detail
+			if localize {
+				object = translateResponseString(object, s.Demo)
+				detail = translateResponseString(detail, s.Demo)
+			}
 			_ = cw.Write([]string{
 				e.Action,
-				e.Object,
+				object,
 				e.Actor,
 				e.Entry,
 				e.RemoteIP,
@@ -173,7 +184,7 @@ func (s *Server) auditExport(w http.ResponseWriter, r *http.Request) {
 				e.Result,
 				e.Reason,
 				e.RequestID,
-				e.Detail,
+				detail,
 			})
 			rows++
 		}

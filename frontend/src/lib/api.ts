@@ -1,4 +1,4 @@
-import { t } from "../i18n";
+import { getLocale, t } from "../i18n";
 import { queryClient } from "./query-client";
 
 let onUnauthorized = () => {};
@@ -37,7 +37,9 @@ function noteGeneratedAt(at: string | null | undefined) {
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const method = (init?.method ?? "GET").toUpperCase();
-  const res = await fetch(path, { credentials: "same-origin", ...init });
+  const headers = new Headers(init?.headers);
+  if (!headers.has("Accept-Language")) headers.set("Accept-Language", getLocale());
+  const res = await fetch(path, { credentials: "same-origin", ...init, headers });
   if (res.status === 401) {
     onUnauthorized();
     throw new ApiError(401, t("需要登录"));

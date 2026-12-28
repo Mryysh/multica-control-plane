@@ -13,7 +13,7 @@ An open-source governance control plane for self-hosted [Multica](https://github
 - **Governance and audit**: local admin accounts, API tokens, generic OIDC login, access list, admin / operator roles, unified audit log, and model pricing management
 - **Operations helpers**: ops monitor (instance health / queues / data freshness / cross-dimension checks), client version governance, and daemon version snapshots
 - **Delivery**: a single Go binary with an embedded React frontend plus a separate control-plane Postgres database; read-only by default and never writes Multica business tables
-- **Bilingual UI**: Simplified Chinese and English, selected from the browser language by default and switchable from the account menu
+- **Bilingual UI**: Interface and API-returned copy in Simplified Chinese and English, selected from the browser language by default and switchable from the account menu
 
 ## Architecture
 

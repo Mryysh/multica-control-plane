@@ -84,7 +84,11 @@
 - 英文翻译统一维护在 `frontend/src/i18n/messages/en/*.ts`，key 与中文源文案逐字符一致；`npm run i18n:check` 检查缺失 key、未包装中文和重复冲突，已接入 `make ci`。
 - 不翻译用户数据与专有名词：工作区 / 智能体 / 成员 / 标签名称、模型 ID、产品与工具名（Multica、Cursor、Claude Code 等）、协议与格式名（MCP、OIDC、CSV、URL、Token 等）。
 - 日期、时间与数字格式使用 `getLocale()`；测试默认语言为 `zh-CN`，英文用例可通过 `setLocale("en")` 验证。
-- 当前范围：前端界面文案全部中英双语；后端 API 返回的运维摘要、审计详情与校验错误暂保持中文（后续通过 `Accept-Language` 扩展）。
+- 前端请求统一携带 `Accept-Language`（当前界面语言）；后端在 `internal/i18n` 解析，默认 `zh-CN`。
+- 后端文案在响应边界本地化：`internal/api/localize.go` 的 `withLocalization` 只对英文 `/api/*` 请求缓冲并翻译 JSON 字符串；进程内报表缓存继续保存中文原始数据，不因语言切换串语种。静态映射与动态规则维护在 `internal/api/i18n_en.go` 与 `internal/api/i18n_en_ui.go`，涵盖运行监控、审计、角色 / 状态标签、校验与鉴权错误等。
+- 演示样例数据（`DEMO_MODE=1`）中的中文实体名与说明由 `demoEnglish` 单独翻译，仅 `s.Demo` 为真时生效，真实数据与用户输入不会被改写。
+- 审计 CSV 导出与登录纯文本错误按 `Accept-Language` 输出英文；用户原始数据（工作区名、备注、审计原因等）保持原文。
+- 当前范围：前端界面文案与后端生成的界面文案全部中英双语；新增后端文案时同步补映射，并在 `internal/api/i18n_test.go` 补测试。
 
 ## 验收与约束
 

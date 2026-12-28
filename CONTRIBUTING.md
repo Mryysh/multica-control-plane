@@ -53,6 +53,7 @@ from `.nvmrc` and rejects Windows Node under `/mnt/*`.
   `docs/DESIGN.md`; use shared components and a page template instead of one-off
   styles.
 - All UI copy must go through `t()` from `frontend/src/i18n` with matching entries in `frontend/src/i18n/messages/en/*.ts` (Simplified Chinese is the source language); run `npm run i18n:check` (also part of `make ci`). Do not translate user data, model IDs, or product/protocol names.
+- Backend copy returned to the UI (errors, labels, status text, Ops summaries) must have an English entry or rule in `internal/api/i18n_en.go` / `internal/api/i18n_en_ui.go`; demo-only sample strings belong in `demoEnglish` so real data is never rewritten. Frontend requests send `Accept-Language` and the backend defaults to `zh-CN`.
 - Commit messages follow Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`).
 - Do not include secrets, real customer data, or internal URLs in commits,
   tests, fixtures, screenshots, or issues.

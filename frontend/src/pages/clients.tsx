@@ -4,7 +4,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { getJSON } from "../lib/api";
-import { t } from "../i18n";
+import { getLocale, t } from "../i18n";
 import {
   clientGovernance,
   clientMemberSearchText,
@@ -44,6 +44,8 @@ import { PagedTable, type Col } from "../components/table";
 import { Card, EmptyState, ErrorState, Kpi, KpiStrip, LoadingBar, SearchBox, Seg, Skeleton } from "../components/ui";
 import { CHART_AXIS, CHART_BAR_RADIUS, CHART_GRID, CHART_TOOLTIP, axisTicks } from "../components/chart-style";
 import type { PageProps, SearchProps } from "./page-props";
+
+const LIST_SEP = getLocale() === "en" ? ", " : "、";
 
 // 客户端类型互斥构成：同一组颜色与顺序同时用于每日堆叠柱与「客户端构成」堆叠条。
 const CLIENT_MIX: Array<{ key: "web_only" | "both" | "desktop_only"; label: string; color: string }> = [
@@ -395,7 +397,7 @@ function ClientMembersModal({
           label: t("工作区"),
           width: "18%",
           cell: (m) => {
-            const text = (m.user.workspaces || []).join("、") || "—";
+            const text = (m.user.workspaces || []).join(LIST_SEP) || "—";
             return (
               <span className="block truncate" title={text}>
                 {text}
@@ -420,7 +422,7 @@ function ClientMembersModal({
           label: t("工作区"),
           width: "28%",
           cell: (m) => {
-            const text = (m.user.workspaces || []).join("、") || "—";
+            const text = (m.user.workspaces || []).join(LIST_SEP) || "—";
             return (
               <span className="block truncate" title={text}>
                 {text}
@@ -688,7 +690,7 @@ export function ClientsPage({ days, reload, noCache, query, onQuery }: PageProps
       label: t("工作区"),
       width: "11%",
       cell: (u) => {
-        const text = (u.workspaces || []).join("、") || "—";
+        const text = (u.workspaces || []).join(LIST_SEP) || "—";
         return (
           <span className="block truncate" title={text}>
             {text}

@@ -16,6 +16,7 @@ import (
 	"github.com/mryysh/multica-control-plane/internal/appdb"
 	"github.com/mryysh/multica-control-plane/internal/applog"
 	"github.com/mryysh/multica-control-plane/internal/config"
+	"github.com/mryysh/multica-control-plane/internal/i18n"
 	"github.com/mryysh/multica-control-plane/internal/oidc"
 	"github.com/mryysh/multica-control-plane/internal/store"
 	"github.com/mryysh/multica-control-plane/internal/usage"
@@ -177,7 +178,7 @@ func (s *Server) Handler() http.Handler {
 	// 平台访问管理：数据与规则都在 Multica，看板只转发与审计。
 	// AI 资源管理：目录与版本读取转发 Multica；平台停发/解除停发的双状态规则也在 Multica。
 	// 技能分类：目录读取 + 平台侧维护，写操作先记 pending 审计再调上游。
-	return s.withAuth(withCORS(mux))
+	return s.withLocalization(s.withAuth(withCORS(mux)))
 }
 
 // health 不鉴权，只回状态，不把数据库原始错误回显给匿名调用方。
@@ -213,12 +214,12 @@ func (s *Server) Login(w http.ResponseWriter, r *http.Request) {
 		s.logger().Warn("login blocked", "reason", "too_many_failures", "remote_ip", ip, "retry_after_s", int(wait.Seconds())+1)
 		s.audit(r, appdb.AuditEntry{Action: ActionLogin, Result: appdb.ResultFailed, Detail: "尝试过于频繁，已被暂时拒绝"})
 		w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
-		http.Error(w, "登录尝试过于频繁，请稍后再试", http.StatusTooManyRequests)
+		writeHTTPError(w, r, "登录尝试过于频繁，请稍后再试", http.StatusTooManyRequests)
 		return
 	}
 	if err := r.ParseForm(); err != nil {
 		s.logger().Warn("login rejected", "reason", "bad_form", "remote_ip", ip)
-		http.Error(w, "登录表单格式不正确，请返回登录页重试", http.StatusBadRequest)
+		writeHTTPError(w, r, "登录表单格式不正确，请返回登录页重试", http.StatusBadRequest)
 		return
 	}
 	user := strings.TrimSpace(r.FormValue("username"))
@@ -246,7 +247,7 @@ func (s *Server) Login(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.logger().Error("create session failed", "component", "auth", "err", err)
 		s.audit(r, appdb.AuditEntry{Action: ActionLogin, Actor: user, Entry: entry, Result: appdb.ResultFailed, Detail: "登录状态保存失败"})
-		http.Error(w, "登录没有完成，请稍后重试；如果一直失败，请把出现时间提供给平台管理员", http.StatusServiceUnavailable)
+		writeHTTPError(w, r, "登录没有完成，请稍后重试；如果一直失败，请把出现时间提供给平台管理员", http.StatusServiceUnavailable)
 		return
 	}
 	_ = applog.WithUser(r.Context(), user)
@@ -417,6 +418,14 @@ func withCORS(next http.Handler) http.Handler {
 		w.Header().Set("X-Generated-At", time.Now().UTC().Format(time.RFC3339))
 		next.ServeHTTP(w, r)
 	})
+}
+
+// writeHTTPError 写纯文本错误；登录接口不走 /api 本地化中间件，这里按请求头翻译固定文案。
+func writeHTTPError(w http.ResponseWriter, r *http.Request, message string, status int) {
+	if i18n.FromAcceptLanguage(r.Header.Get("Accept-Language")) == i18n.En {
+		message = translateResponseString(message, false)
+	}
+	http.Error(w, message, status)
 }
 
 func writeErr(w http.ResponseWriter, r *http.Request, err error) {

@@ -181,7 +181,10 @@ export function AuditPage({ tick = 0 }: { tick?: number }) {
   async function exportAudit() {
     setExportError("");
     try {
-      const res = await fetch(`/api/audit/export?${filters.toString()}`, { credentials: "same-origin" });
+      const res = await fetch(`/api/audit/export?${filters.toString()}`, {
+        credentials: "same-origin",
+        headers: { "Accept-Language": getLocale() },
+      });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new Error((body as { error?: string }).error || t("导出失败，请稍后重试。"));
