@@ -1,0 +1,23 @@
+Multica Control Plane
+Copyright 2026 Multica Control Plane contributors
+
+This product is an independent, unofficial companion project for Multica
+(https://github.com/multica-ai/multica). It is not affiliated with, endorsed
+by, or sponsored by Index Labs (Hong Kong) Limited or the Multica project.
+
+Built on Multica: this project reads from a self-hosted Multica PostgreSQL
+database (read-only). It does not bundle or operate the Multica server, daemon,
+CLI, or user interface, and it never writes to Multica.
+
+Some frontend design tokens (frontend/src/styles/tokens.css) and cost
+calculation conventions are derived from or aligned with Multica
+(https://github.com/multica-ai/multica), which is distributed under the
+Multica License. A copy of the upstream license and notice is included under
+third_party/multica/ for attribution.
+
+This project is licensed under the Apache License, Version 2.0; see LICENSE.
+
+Multica is a trademark of its respective owner.
+
+This project does not use the Multica logo and does not imply endorsement or
+affiliation with the Multica project.

@@ -1,0 +1,360 @@
+/* Multica design tokens — shared across Web + Desktop */
+
+@theme inline {
+    --font-heading: var(--font-sans);
+    --font-sans: var(--font-sans);
+    --font-serif: var(--font-serif);
+    --font-mono: var(--font-mono);
+    --color-app-shell: var(--app-shell);
+    --color-table-row-border: var(--table-row-border);
+    --color-page-canvas: var(--page-canvas);
+    --color-surface: var(--surface);
+    --color-surface-foreground: var(--surface-foreground);
+    --color-surface-raised: var(--surface-raised);
+    --color-surface-hover: var(--surface-hover);
+    --color-surface-selected: var(--surface-selected);
+    --color-surface-selected-foreground: var(--surface-selected-foreground);
+    --color-surface-border: var(--surface-border);
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-chart-fail: var(--chart-fail);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-success: var(--success);
+    --color-warning: var(--warning);
+    --color-warning-strong: var(--warning-strong);
+    --color-info: var(--info);
+    --color-brand: var(--brand);
+    --color-brand-foreground: var(--brand-foreground);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-faint-foreground: var(--faint-foreground);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    /* Compact product radius ladder. Keep the roles stable even when the base
+       value changes: xs=micro controls, sm=nested surfaces, md=rows/menus,
+       lg=controls/compact surfaces, xl=cards/dialogs. */
+    --radius-xs: calc(var(--radius) * 0.375);
+    --radius-sm: calc(var(--radius) * 0.5);
+    --radius-md: calc(var(--radius) * 0.75);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.5);
+    --radius-2xl: calc(var(--radius) * 2);
+    --radius-3xl: calc(var(--radius) * 2.5);
+    --radius-4xl: calc(var(--radius) * 3);
+}
+
+/* Type scale — the only font sizes product UI may use.
+ *
+ * There was no `--text-*` token here before, so sizes grew ad hoc: 51 distinct
+ * font sizes across web + desktop, 370 of them written as arbitrary values,
+ * including half-pixel steps (10.5 / 11.5 / 12.5 / 13.5 / 14.5 / 15.5px) that
+ * nobody chose deliberately — they appeared because there was no step to reach
+ * for. Hierarchy does not come from having more sizes; past a handful, every
+ * extra size makes the hierarchy blurrier, because two values a pixel apart
+ * read as "the same, but wrong" rather than as two levels.
+ *
+ * The steps are named for the role the text plays, not for a t-shirt size.
+ * That is what keeps the scale from drifting again: "what is this text for"
+ * has an answer a reader can check, "is this sm or base" does not.
+ *
+ * Six of the ten steps replace Tailwind's default scale and deliberately keep
+ * that scale's exact size/line-height pairs, so `text-sm` -> `text-body` moves
+ * nothing on screen. Only the steps that fill the old gaps — micro (11), label
+ * (13), body-lg (15) — are new sizes; those are the gaps the arbitrary values
+ * were papering over. Every step carries its own line-height so leading cannot
+ * fragment the way size did; a `leading-*` utility still wins where a specific
+ * block needs to override it.
+ *
+ * Landing-page display type (rem/clamp, 2.2-6.4rem) is marketing typography on
+ * a separate ramp and stays out of this scale on purpose. */
+@theme {
+    /* 字号收敛到 Codebuddy 实测的 6 档（10/12/13/14/16/20）+ 两个数值档。
+       Ant Design 官方建议字阶控制在 3–5 种；我们原来有 13 档，其中
+       body-lg(15px) 与 title-lg(15px) 零使用，nav(14px) 与 body 同值，
+       都是「相邻档只差 1px」造成的无差别层级。 */
+    /* 徽章、时间戳、极小的角标 */
+    --text-micro: 11px;
+    --text-micro--line-height: 15px;
+    /* 表头、说明文字、按钮：Codebuddy 用 12px 承担这些 */
+    --text-caption: 12px;
+    --text-caption--line-height: 16px;
+    /* 密集标签：表格元信息 */
+    --text-label: 13px;
+    --text-label--line-height: 18px;
+    /* UI 正文与侧栏导航 */
+    --text-body: 14px;
+    --text-body--line-height: 20px;
+    /* 卡片与弹窗标题 */
+    --text-title-sm: 16px;
+    --text-title-sm--line-height: 24px;
+    /* 页面标题：Codebuddy 实测 20px/600/28px */
+    --text-title: 20px;
+    --text-title--line-height: 28px;
+    /* KPI 数值：2026-12-24 对照 CodeBuddy 研效看板实测 36px/600、MiniMax 标题 28px/600：
+       主指标数字应明显大于页面标题（20px/600），形成「页面标题 → 标签 → 大数字」的层级。
+       5 列 KPI 带按最长数值（$2449.27）实测 28px 能完整放下且留余量。 */
+    --text-kpi: 28px;
+    --text-kpi--line-height: 36px;
+    /* 空态大标题 */
+    --text-display: 36px;
+    --text-display--line-height: 40px;
+}
+
+:root {
+    color-scheme: light;
+    /* Surface system: the app shell is the quiet outer frame; the page canvas
+       is where lists, boards, and conversations live; surfaces are reserved
+       for bounded content groups; raised surfaces are ephemeral overlays. */
+    --app-shell: oklch(0.975 0.002 286);
+    /* 内容区比侧栏（纯白）明显更深一档：卡片不描边时要靠底色差撑住分层，
+       0.973 与白色的差值太小，整页会显得没有层次。 */
+    /* 实测参考页底色 #F2F4F8，比原来的 0.962 略深、略冷。 */
+    --page-canvas: oklch(0.955 0.004 286);
+    --surface: oklch(1 0 0);
+    --surface-foreground: oklch(0.141 0.005 285.823);
+    --surface-raised: oklch(1 0 0);
+    --surface-hover: oklch(0.967 0.001 286.375);
+    --surface-selected: oklch(0.95 0.002 286.375);
+    --surface-selected-foreground: oklch(0.141 0.005 285.823);
+    --surface-border: oklch(0.928 0.004 286.32);
+    /* 卡片阴影改为 none：Codebuddy 实测卡片是「白底 + 0.67px 极浅描边、无阴影」。
+       阴影是发散的，卡片边缘没有明确轮廓，看起来像浮着；描边才是清晰的边界。
+       --floating-shadow 保留给弹层（弹层确实需要浮起来）。 */
+    --surface-shadow: none;
+    --floating-shadow: 0 16px 40px rgb(15 23 42 / 0.14), 0 3px 10px rgb(15 23 42 / 0.08);
+
+    /* The chat launcher is an overlay pinned to the dashboard's bottom-right
+       corner on every workspace page, so that corner is not available to page
+       content. Its geometry lives here rather than in the button so that the
+       clearance is derived from it: anything reaching that corner — a footer's
+       action buttons, a floating toolbar — reserves --chat-launcher-clearance
+       and stays correct if the launcher ever moves or changes size. */
+    --chat-launcher-size: 2.5rem;
+    --chat-launcher-inset: 0.5rem;
+    --chat-launcher-clearance: calc(
+      var(--chat-launcher-size) + var(--chat-launcher-inset) * 2
+    );
+    /* Menus (dropdown/context/select/popover) hover just above their trigger,
+       so they carry a lighter shadow than window-level overlays (dialogs,
+       sheets), which keep --floating-shadow. */
+    --menu-shadow: 0 8px 24px rgb(15 23 42 / 0.08), 0 2px 6px rgb(15 23 42 / 0.05);
+    --background: var(--page-canvas);
+    --foreground: oklch(0.141 0.005 285.823);
+    --card: var(--surface);
+    --card-foreground: oklch(0.141 0.005 285.823);
+    --popover: var(--surface-raised);
+    --popover-foreground: oklch(0.141 0.005 285.823);
+    --primary: oklch(0.21 0.006 285.885);
+    --primary-foreground: oklch(0.985 0 0);
+    --secondary: oklch(0.967 0.001 286.375);
+    --secondary-foreground: oklch(0.21 0.006 285.885);
+    --muted: oklch(0.967 0.001 286.375);
+    /* Lightness is pinned by WCAG AA, not by taste: muted text sits on every
+       light surface we have, and the darkest of them — --sidebar-accent, the
+       nav hover state — is the binding constraint. At the old 0.552 that pair
+       was 3.98:1; 0.505 clears 4.5:1 on all of app-shell / page-canvas /
+       sidebar / sidebar-accent / muted / surface-selected / surface, with the
+       worst case at 4.88:1. Raise it and the nav labels fail again. Hue and
+       chroma are unchanged so the neutral ramp keeps its cast. */
+    --muted-foreground: oklch(0.505 0.016 285.938);
+    /* The quiet step below muted, for marks that are not text: disclosure
+       chevrons, separator glyphs, the em dash standing in for an empty cell,
+       the large icon in an empty state. It exists because the alternative
+       people reached for was alpha — 152 call sites of
+       text-muted-foreground/30..80 — and alpha on light surfaces lands
+       between 1.5:1 and 3.8:1, which fails even the 3:1 floor for non-text.
+       0.606 is the lightest step that still clears 3:1 (WCAG 1.4.11) on every
+       surface, worst case --sidebar-accent at 3.19:1. Deliberately NOT valid
+       for text: text has one floor, --muted-foreground, and there is no room
+       for a third readable step (AA caps a lighter text tone at L 0.523 here,
+       0.018 away from muted — a difference no one can see). */
+    --faint-foreground: oklch(0.606 0.016 285.938);
+    --accent: oklch(0.967 0.001 286.375);
+    --accent-foreground: oklch(0.21 0.006 285.885);
+    --destructive: oklch(0.577 0.245 27.325);
+    --border: oklch(0.945 0.003 286.32);
+    /* 表格行线比普通边框深一档：general 边框在白底上几乎看不见，
+       长表格没有可辨的行分隔，扫行时容易串行。 */
+    /* 2026-12-04 登录 Codebuddy 后台实测行线是 #E7E7E7（约 0.67px）。
+       之前注释写的 #B8BDC7 是照截图估的，偏深太多——那正是「表格线太重、
+       界面显脏」的原因。 */
+    --table-row-border: rgb(231 231 231);
+    --input: oklch(0.92 0.004 286.32);
+    --ring: oklch(0.705 0.015 286.067);
+    /* Brand-derived blue gradient (h=255 = brand hue). chart-1 equals brand
+       so the most important series visually anchors to the product colour;
+       chart-2..5 step lighter + less saturated so a stacked bar reads
+       "primary → secondary → tertiary" at a glance instead of fighting
+       for attention as five equally-weighted greys. */
+    --chart-1: oklch(0.55 0.16 255);
+    --chart-2: oklch(0.66 0.13 255);
+    --chart-3: oklch(0.76 0.10 255);
+    --chart-4: oklch(0.85 0.06 255);
+    --chart-5: oklch(0.92 0.03 255);
+    /* 运行失败的柱子。比 --destructive 低对比、偏琥珀，是数据系列不是告警。 */
+    --chart-fail: oklch(0.70 0.13 65);
+    /* ── 定性色板（无序类别）────────────────────────────────────────
+       chart-1..5 是同色相明度阶梯，只能编码「有序」的量（见 DESIGN.md
+       「色卡」一节）。无序类别（版本、provider、失败原因）要用色相区分：
+       明度是天然有序通道，拿它画无序类别会造出并不存在的排名。
+
+       色相取自 Okabe-Ito（经红绿/蓝黄色觉缺陷验证），但原值不能照抄——
+       实测橙 2.25、天蓝 2.31、黄 1.32 在白底上达不到 WCAG 1.4.11 的 3:1。
+       这里把不达标的三个压暗到 4.2 以上，色相不变。
+       验收（2026-12-08 实测）：对白底 3.65–12.72，最小相邻 ΔE 33.5。
+       按序取色、用到几个停几个，禁止循环复用。 */
+    --dv-cat-1: #B26A00; /* 橙 */
+    --dv-cat-2: #1F7FB5; /* 天蓝 */
+    --dv-cat-3: #007A5A; /* 蓝绿 */
+    --dv-cat-4: #8A7A00; /* 黄 */
+    --dv-cat-5: #0072B2; /* 蓝 */
+    --dv-cat-6: #D55E00; /* 朱红 */
+    --dv-cat-7: #B0558A; /* 红紫 */
+    /* 8–10 是 Okabe-Ito 之外的补充色相（紫 / 青 / 棕），用于超过 7 个无序类别时继续区分。
+       三个色相都经搜索选定：与前 7 色最小 ΔE ≥ 33.5，对白底对比度 6.57–12.72。 */
+    --dv-cat-8: #8026D9; /* 紫 */
+    --dv-cat-9: #214545; /* 青 */
+    --dv-cat-10: #452D21; /* 棕 */
+    /* 「其他」归并桶：中性灰，不得占用语义色。 */
+    --dv-cat-other: #8A8F98;
+    /* 8px 基准：控件 6px（md）、菜单 8px（lg）、表格容器 12px（xl）、卡片 16px（2xl），
+       对齐 CodeBuddy / MiniMax 实测；0.625rem 会让各档整体偏大。 */
+    --radius: 0.5rem;
+    --issue-row-height: 36px;
+    --sidebar: oklch(1 0 0);
+    --sidebar-foreground: oklch(0.141 0.005 285.823);
+    --sidebar-primary: oklch(0.21 0.006 285.885);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.958 0.002 286);
+    --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
+    --sidebar-border: oklch(0.93 0.004 286.32);
+    --sidebar-ring: oklch(0.705 0.015 286.067);
+    --brand: oklch(0.56079497 0.19449888 256.41258418);
+    --brand-foreground: oklch(0.985 0 0);
+    --success: oklch(0.55 0.16 145);
+    --warning: oklch(0.75 0.16 85);
+    /* 警告色的文字版：--warning 在白底上只有 2.25:1，20px 摘要数字用加深版（实测 4.95:1）。
+       填充、描边与图标仍用 --warning。 */
+    --warning-strong: oklch(0.55 0.14 75);
+    --info: oklch(0.55 0.18 250);
+    --scrollbar-thumb: oklch(0 0 0 / 10%);
+    --scrollbar-thumb-hover: oklch(0 0 0 / 18%);
+    --scrollbar-track: transparent;
+    /* In-page find (Cmd/Ctrl+F) match tints, painted via the CSS Custom
+       Highlight API. Bright fill + dark text so matches stay legible in
+       both themes; the active match steps to orange. */
+    --find-match: oklch(0.92 0.15 100);
+    --find-match-active: oklch(0.82 0.17 62);
+    --find-match-foreground: oklch(0.22 0.03 92);
+}
+
+.dark {
+    color-scheme: dark;
+    --app-shell: oklch(0.155 0.005 285.823);
+    --page-canvas: oklch(0.168 0.005 285.823);
+    --surface: oklch(0.21 0.006 285.885);
+    --surface-foreground: oklch(0.985 0 0);
+    --surface-raised: oklch(0.235 0.007 285.885);
+    --surface-hover: oklch(0.274 0.006 286.033);
+    --surface-selected: oklch(0.3 0.006 286.033);
+    --surface-selected-foreground: oklch(0.985 0 0);
+    --surface-border: oklch(1 0 0 / 10%);
+    /* 暗底上投影看不见，用一圈极淡的内描边代替，卡片才不会糊进背景。 */
+    --surface-shadow: 0 0 0 1px rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.4);
+    --floating-shadow: 0 20px 48px rgb(0 0 0 / 0.46), 0 4px 12px rgb(0 0 0 / 0.28);
+    --menu-shadow: 0 10px 28px rgb(0 0 0 / 0.3), 0 2px 8px rgb(0 0 0 / 0.18);
+    --background: var(--page-canvas);
+    --foreground: oklch(0.985 0 0);
+    --card: var(--surface);
+    --card-foreground: oklch(0.985 0 0);
+    --popover: var(--surface-raised);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.92 0.004 286.32);
+    --primary-foreground: oklch(0.21 0.006 285.885);
+    --secondary: oklch(0.274 0.006 286.033);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.274 0.006 286.033);
+    --muted-foreground: oklch(0.705 0.015 286.067);
+    /* Same role as light mode, mirrored: fainter means darker here.
+       0.60 只清 3:1（图标与装饰），但 faint 也用在 11px 的 KPI 副文案上，
+       正文需要 4.5:1——实测 0.60 在 --card 上只有 4.47。提到 0.62 留出余量。 */
+    --faint-foreground: oklch(0.62 0.015 286.067);
+    --accent: oklch(0.274 0.006 286.033);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 6%);
+    --table-row-border: rgb(255 255 255 / 20%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.552 0.016 285.938);
+    /* Dark mode mirrors light mode's "primary → secondary" gradient on the
+       brand hue, but flips the lightness curve: the most important series
+       is the brightest (so it pops on the dark background) and trailing
+       series get progressively darker / less saturated. */
+    --chart-1: oklch(0.72 0.16 255);
+    --chart-2: oklch(0.62 0.13 255);
+    --chart-3: oklch(0.52 0.10 255);
+    --chart-4: oklch(0.42 0.06 255);
+    --chart-5: oklch(0.32 0.03 255);
+    --chart-fail: oklch(0.74 0.13 70);
+    /* 定性色板深色版：与浅色版同色相，但明度整体上抬。
+       原值里蓝 #0072B2 对深色底只有 2.72，达不到 3:1，这里提到 #4FA3DC。
+       验收（2026-12-08 实测）：对 #2B2B2E 背景 3.12–10.67，最小相邻 ΔE 36.0。
+       禁止用 filter: invert() 从浅色方案反相生成——会翻转语义色且明度关系不可控。 */
+    --dv-cat-1: #E69F00;
+    --dv-cat-2: #56B4E9;
+    --dv-cat-3: #009E73;
+    --dv-cat-4: #F0E442;
+    --dv-cat-5: #4FA3DC;
+    --dv-cat-6: #D55E00;
+    --dv-cat-7: #CC79A7;
+    --dv-cat-8: #9952E0;
+    --dv-cat-9: #63E3E3;
+    --dv-cat-10: #E8A17D;
+    --dv-cat-other: #8A8F98;
+    --sidebar: oklch(0.195 0.005 285.885);
+    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar-primary: oklch(0.488 0.243 264.376);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.262 0.006 286.033);
+    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.552 0.016 285.938);
+    /* Brand also paints body-text links; keep it readable on dark surfaces. */
+    --brand: oklch(0.65 0.16 255);
+    --brand-foreground: oklch(0.985 0 0);
+    --success: oklch(0.65 0.15 145);
+    --warning: oklch(0.70 0.16 85);
+    /* 深色底上 --warning 已有 6.58:1，文字版再留余量。 */
+    --warning-strong: oklch(0.75 0.15 80);
+    --info: oklch(0.65 0.18 250);
+    --scrollbar-thumb: oklch(1 0 0 / 8%);
+    --scrollbar-thumb-hover: oklch(1 0 0 / 18%);
+    --scrollbar-track: transparent;
+    --find-match: oklch(0.82 0.16 100);
+    --find-match-active: oklch(0.76 0.18 60);
+    --find-match-foreground: oklch(0.18 0.02 92);
+}

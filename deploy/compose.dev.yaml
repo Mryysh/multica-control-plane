@@ -1,0 +1,40 @@
+# 开发环境 compose（项目名固定 multica-control-plane，默认端口 5434 / 5435）
+name: multica-control-plane
+
+services:
+  control-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: control
+      POSTGRES_USER: control
+      POSTGRES_PASSWORD: control
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - control_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U control -d control"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  upstream-db:
+    image: pgvector/pgvector:pg17
+    profiles: ["compat"]
+    environment:
+      POSTGRES_DB: multica
+      POSTGRES_USER: multica
+      POSTGRES_PASSWORD: multica
+    ports:
+      - "127.0.0.1:5435:5432"
+    volumes:
+      - upstream_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U multica -d multica"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  control_pgdata:
+  upstream_pgdata:

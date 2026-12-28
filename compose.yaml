@@ -1,0 +1,38 @@
+name: multica-control-plane
+
+services:
+  control-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: control
+      POSTGRES_USER: control
+      POSTGRES_PASSWORD: ${CONTROL_DB_PASSWORD:-control}
+    volumes:
+      - control_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U control -d control"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  controlplane:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8091:8091"
+    env_file:
+      - path: .env.local
+        required: false
+    environment:
+      LISTEN_ADDR: ":8091"
+      CONTROL_DATABASE_URL: postgres://control:${CONTROL_DB_PASSWORD:-control}@control-db:5432/control?sslmode=disable
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+    depends_on:
+      control-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  control_pgdata:
