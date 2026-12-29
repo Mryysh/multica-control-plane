@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070b12">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23070b12'/%3E%3Cpath d='M16 26s9-4.5 9-12V8l-9-3-9 3v6c0 7.5 9 12 9 12z' fill='none' stroke='%2360a5fa' stroke-width='2.2'/%3E%3Cpath d='m12 16 2.6 2.6L20 13' fill='none' stroke='%2334d399' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <title>Multica Control Plane — 自托管 Multica 的只读治理与成本控制台</title>
   <meta name="description" content="面向自托管 Multica 的只读治理控制台：可信成本归因、访问与审计、运行时与客户端健康。单二进制部署，不修改 Multica 数据。">
   <meta property="og:title" content="Multica Control Plane">
@@ -11,199 +13,1148 @@
   <style>
     :root {
       color-scheme: dark;
-      --bg: #0a0e17;
-      --panel: #111827;
-      --panel-2: #0f172a;
-      --border: #1f2937;
-      --text: #e5e7eb;
+      --bg: #070b12;
+      --bg-2: #0a101c;
+      --panel: #0f172a;
+      --panel-2: #111c32;
+      --border: #1e293b;
+      --border-2: #2b3b55;
+      --text: #e6edf8;
       --muted: #94a3b8;
       --faint: #64748b;
       --accent: #60a5fa;
       --accent-2: #818cf8;
       --green: #34d399;
       --amber: #fbbf24;
+      --red: #f87171;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
     * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
+    html { scroll-behavior: smooth; scroll-padding-top: 78px; }
     body {
       margin: 0;
-      background: radial-gradient(1000px 500px at 50% -10%, rgba(59,130,246,.18), transparent 60%), var(--bg);
+      background: var(--bg);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
       line-height: 1.65;
       -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
     }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      background:
+        radial-gradient(900px 480px at 50% -6%, rgba(59,130,246,.20), transparent 60%),
+        radial-gradient(700px 420px at 88% 14%, rgba(129,140,248,.11), transparent 62%),
+        radial-gradient(600px 360px at 8% 34%, rgba(52,211,153,.06), transparent 60%),
+        var(--bg);
+    }
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(148,163,184,.055) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148,163,184,.055) 1px, transparent 1px);
+      background-size: 64px 64px;
+      -webkit-mask-image: radial-gradient(ellipse at 50% 0%, #000 0%, transparent 72%);
+      mask-image: radial-gradient(ellipse at 50% 0%, #000 0%, transparent 72%);
+    }
+    body.no-scroll { overflow: hidden; }
     a { color: var(--accent); text-decoration: none; }
     a:hover { text-decoration: underline; }
-    .wrap { width: min(1080px, calc(100% - 40px)); margin: 0 auto; }
-    header.nav { border-bottom: 1px solid rgba(31,41,55,.75); background: rgba(10,14,23,.75); backdrop-filter: blur(12px); position: sticky; top: 0; z-index: 10; }
-    .nav-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 60px; }
-    .brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 650; letter-spacing: -.01em; }
+    button { font: inherit; color: inherit; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+    .wrap { width: min(1120px, calc(100% - 40px)); margin: 0 auto; }
+    .muted { color: var(--muted); }
+    .eyebrow { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #93c5fd; }
+    .eyebrow::before { content: ""; width: 18px; height: 1px; background: linear-gradient(90deg, var(--accent), transparent); }
+
+    /* Nav */
+    header.nav {
+      position: sticky; top: 0; z-index: 40;
+      border-bottom: 1px solid rgba(30,41,59,.8);
+      background: rgba(7,11,18,.78);
+      backdrop-filter: blur(14px);
+    }
+    .nav-inner { display: flex; align-items: center; justify-content: space-between; gap: 18px; height: 64px; }
+    .brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
     .brand:hover { text-decoration: none; }
-    .brand-mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: rgba(96,165,250,.12); color: var(--accent); }
+    .brand-mark { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: rgba(96,165,250,.12); color: var(--accent); border: 1px solid rgba(96,165,250,.22); }
     .brand small { color: var(--muted); font-weight: 500; }
-    nav.links { display: flex; align-items: center; gap: 20px; font-size: 14px; }
-    nav.links a { color: var(--muted); }
+    nav.links { display: flex; align-items: center; gap: 22px; font-size: 14px; }
+    nav.links a { color: var(--muted); transition: color .18s; }
     nav.links a:hover { color: var(--text); text-decoration: none; }
-    main { padding: 68px 0 72px; }
+    .nav-actions { display: flex; align-items: center; gap: 10px; }
+    .lang-btn {
+      height: 34px; padding: 0 12px; border-radius: 8px; cursor: pointer;
+      border: 1px solid var(--border-2); background: rgba(17,28,50,.7); color: var(--text); font-size: 13px; font-weight: 600;
+      transition: border-color .18s, background .18s;
+    }
+    .lang-btn:hover { border-color: #475569; background: rgba(30,41,59,.8); }
+    .gh-btn {
+      display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border-radius: 8px;
+      border: 1px solid var(--border-2); background: rgba(248,250,252,.94); color: #0f172a; font-size: 13px; font-weight: 700;
+    }
+    .gh-btn:hover { text-decoration: none; background: #fff; }
+
+    /* Hero */
+    main { padding: 78px 0 72px; }
     .hero { text-align: center; }
-    .badge { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border: 1px solid rgba(96,165,250,.28); border-radius: 999px; color: #bfdbfe; background: rgba(96,165,250,.08); font-size: 13px; }
-    .badge .dot { width: 6px; height: 6px; border-radius: 999px; background: var(--green); }
-    h1 { margin: 22px auto 14px; max-width: 880px; font-size: clamp(34px, 6vw, 58px); line-height: 1.16; letter-spacing: -.03em; font-weight: 700; }
-    .grad { background: linear-gradient(100deg, #93c5fd, #c4b5fd); -webkit-background-clip: text; background-clip: text; color: transparent; }
-    .lead { max-width: 680px; margin: 0 auto; color: #cbd5e1; font-size: clamp(17px, 2.2vw, 21px); }
-    .sub { max-width: 720px; margin: 12px auto 0; color: var(--muted); font-size: 15px; }
-    .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 28px 0 12px; }
-    .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 0 20px; border: 1px solid var(--border); border-radius: 10px; color: var(--text); background: rgba(17,24,39,.85); font-weight: 600; font-size: 14px; }
-    .btn:hover { border-color: #334155; text-decoration: none; }
+    .badge { display: inline-flex; align-items: center; gap: 8px; padding: 5px 13px; border: 1px solid rgba(96,165,250,.3); border-radius: 999px; color: #cfe0ff; background: rgba(96,165,250,.09); font-size: 13px; }
+    .badge .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 4px rgba(52,211,153,.12); }
+    h1 { margin: 22px auto 14px; max-width: 940px; font-size: clamp(34px, 6vw, 60px); line-height: 1.13; letter-spacing: -.035em; font-weight: 750; }
+    .grad { background: linear-gradient(100deg, #93c5fd 10%, #c4b5fd 55%, #86efac 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .lead { max-width: 720px; margin: 0 auto; color: #d3deec; font-size: clamp(17px, 2.1vw, 21px); }
+    .sub { max-width: 760px; margin: 12px auto 0; color: var(--muted); font-size: 15px; }
+    .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 28px 0 16px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px;
+      border: 1px solid var(--border-2); border-radius: 10px; color: var(--text); background: rgba(17,28,50,.82);
+      font-weight: 650; font-size: 14px; transition: transform .16s, border-color .18s, background .18s;
+    }
+    .btn:hover { text-decoration: none; border-color: #475569; background: rgba(30,41,59,.9); transform: translateY(-1px); }
     .btn.primary { background: #f8fafc; color: #0f172a; border-color: #f8fafc; }
     .btn.primary:hover { background: #e2e8f0; }
-    .meta { color: var(--faint); font-size: 13px; }
-    figure { margin: 0; }
-    .shot { margin: 44px auto 0; max-width: 1040px; border: 1px solid rgba(51,65,85,.75); border-radius: 16px; overflow: hidden; background: var(--panel); box-shadow: 0 24px 80px rgba(0,0,0,.45); }
-    .shot img { display: block; width: 100%; height: auto; }
-    section { margin-top: 88px; }
-    section h2 { margin: 0 0 12px; font-size: clamp(24px, 3.4vw, 34px); letter-spacing: -.02em; }
-    section .intro { margin: 0; color: var(--muted); max-width: 680px; }
-    .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 26px; }
-    article.card { padding: 22px; border: 1px solid var(--border); border-radius: 14px; background: linear-gradient(180deg, rgba(17,24,39,.88), rgba(15,23,42,.72)); }
-    article.card h3 { margin: 0 0 8px; font-size: 18px; }
-    article.card p { margin: 0; color: var(--muted); font-size: 14px; }
-    .tag { display: inline-block; margin-bottom: 14px; padding: 2px 9px; border-radius: 999px; background: rgba(96,165,250,.1); color: #93c5fd; font-size: 12px; font-weight: 600; }
-    .split { display: grid; grid-template-columns: 1.15fr .85fr; gap: 36px; align-items: center; }
-    .split figure { border: 1px solid rgba(51,65,85,.75); border-radius: 14px; overflow: hidden; background: var(--panel); box-shadow: 0 18px 60px rgba(0,0,0,.3); }
-    .split img { display: block; width: 100%; height: auto; }
-    .split h2 { margin-top: 0; }
-    ul.checks { list-style: none; padding: 0; margin: 18px 0 0; display: grid; gap: 12px; }
-    ul.checks li { position: relative; padding-left: 26px; color: #cbd5e1; font-size: 14.5px; }
-    ul.checks li::before { content: "✓"; position: absolute; left: 0; top: 0; color: var(--green); font-weight: 700; }
-    .boundary { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    .boundary .box { padding: 22px; border: 1px solid var(--border); border-radius: 14px; background: rgba(15,23,42,.6); }
-    .boundary h3 { margin: 0 0 8px; font-size: 17px; }
-    .boundary p { margin: 0; color: var(--muted); font-size: 14px; }
-    .quickstart { padding: 30px; border: 1px solid var(--border); border-radius: 16px; background: linear-gradient(180deg, rgba(17,24,39,.9), rgba(15,23,42,.75)); }
-    .quickstart h2 { margin-top: 0; }
-    pre { margin: 18px 0 12px; padding: 18px; overflow-x: auto; border-radius: 10px; border: 1px solid #1e293b; background: #070b12; color: #cbd5e1; font-size: 14px; line-height: 1.7; }
-    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-    p code, li code { color: #bfdbfe; }
-    .footnote { color: var(--faint); font-size: 13px; }
-    footer { border-top: 1px solid var(--border); padding: 28px 0 40px; color: var(--faint); font-size: 13px; }
-    .footer-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 18px; }
+    .chip { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; border: 1px solid rgba(51,65,85,.7); border-radius: 999px; background: rgba(15,23,42,.55); color: var(--muted); font-size: 12.5px; }
+    .chip-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--blue); }
+    .chip-dot.green { background: var(--green); }
+    .chip-dot.amber { background: var(--amber); }
+    .chip-dot.indigo { background: var(--indigo); }
+
+    /* Section base */
+    section { margin-top: 96px; }
+    .section-head { max-width: 720px; margin-bottom: 28px; }
+    .section-head h2 { margin: 0 0 10px; font-size: clamp(25px, 3.5vw, 36px); line-height: 1.22; letter-spacing: -.025em; }
+    .section-head .intro { margin: 0; color: var(--muted); font-size: 15px; }
+    .card { border: 1px solid var(--border); border-radius: 16px; background: linear-gradient(180deg, rgba(17,28,50,.78), rgba(11,18,32,.72)); }
+
+    /* Preview window */
+    .preview-wrap { margin-top: 52px; }
+    .window { border: 1px solid rgba(51,65,85,.8); border-radius: 18px; overflow: hidden; background: #0b1220; box-shadow: 0 30px 90px rgba(0,0,0,.5); }
+    .window-bar { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 16px; border-bottom: 1px solid var(--border); background: rgba(15,23,42,.92); flex-wrap: wrap; }
+    .dots { display: flex; gap: 6px; }
+    .dots i { width: 10px; height: 10px; border-radius: 50%; background: #334155; display: block; }
+    .dots i:nth-child(1) { background: #f87171; opacity: .75; }
+    .dots i:nth-child(2) { background: #fbbf24; opacity: .75; }
+    .dots i:nth-child(3) { background: #34d399; opacity: .75; }
+    .window-tabs { display: inline-flex; gap: 4px; padding: 3px; border: 1px solid var(--border); border-radius: 9px; background: rgba(7,11,18,.65); }
+    .wtab {
+      border: 0; background: transparent; color: var(--muted); padding: 6px 14px; border-radius: 7px; cursor: pointer;
+      font-size: 13px; font-weight: 600; transition: background .16s, color .16s;
+    }
+    .wtab:hover { color: var(--text); }
+    .wtab.active { background: rgba(96,165,250,.16); color: #dbeafe; }
+    .zoom-btn {
+      display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border-2); background: rgba(17,28,50,.7);
+      color: var(--muted); border-radius: 8px; padding: 6px 10px; font-size: 12.5px; cursor: pointer; transition: color .16s, border-color .16s;
+    }
+    .zoom-btn:hover { color: var(--text); border-color: #475569; }
+    .preview-panel { position: relative; aspect-ratio: 16 / 10; max-height: 640px; overflow: hidden; background: #080d16; cursor: zoom-in; }
+    .preview-panel img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top center; transition: transform .5s ease; }
+    .preview-panel:hover img { transform: scale(1.012); }
+    .preview-caption { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px; border-top: 1px solid var(--border); background: rgba(15,23,42,.72); }
+    .preview-caption p { margin: 0; color: #cbd5e1; font-size: 13.5px; }
+    .preview-caption .hint { color: var(--faint); font-size: 12px; white-space: nowrap; }
+
+    /* Reveal animation */
+    .js .reveal { opacity: 0; transform: translateY(14px); transition: opacity .55s ease, transform .55s ease; }
+    .js .reveal.in { opacity: 1; transform: none; }
+
+    /* Feature cards */
+    .grid { display: grid; gap: 16px; }
+    .grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .feat-card { display: flex; flex-direction: column; gap: 10px; padding: 24px; border: 1px solid var(--border); border-radius: 16px; background: linear-gradient(180deg, rgba(17,28,50,.8), rgba(11,18,32,.68)); transition: transform .2s, border-color .2s; }
+    .feat-card:hover { transform: translateY(-3px); border-color: #3b4d68; }
+    .feat-icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: rgba(96,165,250,.10); color: var(--accent); border: 1px solid rgba(96,165,250,.2); }
+    .feat-card.access .feat-icon { color: #c4b5fd; background: rgba(129,140,248,.10); border-color: rgba(129,140,248,.22); }
+    .feat-card.health .feat-icon { color: var(--green); background: rgba(52,211,153,.09); border-color: rgba(52,211,153,.22); }
+    .tag { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 999px; background: rgba(96,165,250,.10); color: #93c5fd; font-size: 11px; font-weight: 700; letter-spacing: .08em; width: fit-content; }
+    .feat-card h3 { margin: 0; font-size: 19px; }
+    .feat-card p { margin: 0; color: var(--muted); font-size: 14px; }
+    .mini-list { list-style: none; margin: 8px 0 0; padding: 12px 0 0; border-top: 1px solid rgba(30,41,59,.8); display: grid; gap: 7px; }
+    .mini-list li { position: relative; padding-left: 18px; color: #cbd5e1; font-size: 13px; }
+    .mini-list li::before { content: ""; position: absolute; left: 0; top: .58em; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); opacity: .8; }
+    .feat-card.access .mini-list li::before { background: var(--accent-2); }
+    .feat-card.health .mini-list li::before { background: var(--green); }
+
+    /* Cost sandbox */
+    .sandbox { padding: 28px; }
+    .sandbox-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 18px; }
+    .sandbox-head h2 { margin: 0 0 6px; font-size: clamp(23px, 3vw, 30px); letter-spacing: -.02em; line-height: 1.25; }
+    .sandbox-head p { margin: 0; color: var(--muted); font-size: 14px; max-width: 680px; }
+    .demo-badge { flex: none; padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(251,191,36,.3); background: rgba(251,191,36,.08); color: #fde68a; font-size: 12px; font-weight: 600; }
+    .sandbox-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .sandbox-stats > div { padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: rgba(7,11,18,.45); }
+    .sandbox-stats span { display: block; color: var(--muted); font-size: 12.5px; }
+    .sandbox-stats strong { display: block; margin-top: 2px; font-size: 23px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+    .dims { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+    .dim-btn { border: 1px solid var(--border); background: rgba(15,23,42,.65); color: var(--muted); padding: 7px 13px; border-radius: 999px; cursor: pointer; font-size: 13px; font-weight: 600; transition: background .16s, color .16s, border-color .16s; }
+    .dim-btn:hover { color: var(--text); border-color: #475569; }
+    .dim-btn.active { background: rgba(96,165,250,.16); color: #dbeafe; border-color: rgba(96,165,250,.45); }
+    .bars { display: grid; gap: 13px; }
+    .bar-row { display: grid; gap: 6px; }
+    .bar-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 13.5px; }
+    .bar-name { color: #dbe5f3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar-val { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .bar-track { height: 9px; border-radius: 999px; background: rgba(30,41,59,.7); overflow: hidden; }
+    .bar-fill { height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #3b82f6, #60a5fa); transition: width .6s cubic-bezier(.2,.8,.2,1); }
+    .bar-fill.c2 { background: linear-gradient(90deg, #6366f1, #818cf8); }
+    .bar-fill.c3 { background: linear-gradient(90deg, #0d9488, #34d399); }
+    .bar-fill.c4 { background: linear-gradient(90deg, #b45309, #fbbf24); }
+    .bar-fill.c5 { background: linear-gradient(90deg, #475569, #94a3b8); }
+
+    /* Boundary */
+    .role-card, .guard-card { padding: 24px; }
+    .role-card h3, .guard-card h3 { margin: 0 0 12px; font-size: 18px; }
+    .seg { display: inline-flex; padding: 3px; gap: 3px; border: 1px solid var(--border); border-radius: 10px; background: rgba(7,11,18,.6); margin-bottom: 16px; }
+    .seg button { border: 0; background: transparent; color: var(--muted); padding: 7px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; }
+    .seg button.active { background: rgba(96,165,250,.16); color: #dbeafe; }
+    .perm-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .perm-list li { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border: 1px solid rgba(30,41,59,.85); border-radius: 10px; background: rgba(7,11,18,.35); font-size: 13.5px; color: #d5e0ee; }
+    .perm-icon { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%; font-size: 12px; font-weight: 800; }
+    .perm-list li.allowed .perm-icon { background: rgba(52,211,153,.13); color: var(--green); }
+    .perm-list li.denied { color: #a9b7c8; }
+    .perm-list li.denied .perm-icon { background: rgba(248,113,113,.11); color: #fca5a5; }
+    .perm-list li.locked { border-style: dashed; border-color: rgba(248,113,113,.3); }
+    .lock-tag { margin-left: auto; padding: 1px 7px; border-radius: 999px; background: rgba(248,113,113,.1); color: #fecaca; font-size: 11px; font-weight: 600; white-space: nowrap; }
+    .guard-card p { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+    .try-btn { display: inline-flex; align-items: center; gap: 8px; border: 1px solid rgba(248,113,113,.35); background: rgba(248,113,113,.08); color: #fecaca; padding: 9px 14px; border-radius: 9px; font-size: 13px; font-weight: 650; cursor: pointer; transition: background .16s; }
+    .try-btn:hover { background: rgba(248,113,113,.15); }
+    .try-btn.shake { animation: shake .34s ease; }
+    @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-4px)} 75%{transform:translateX(4px)} }
+    .guard-result { margin-top: 12px; min-height: 44px; padding: 10px 12px; border-radius: 9px; font-size: 13px; display: flex; align-items: center; }
+    .guard-result.idle { border: 1px solid rgba(52,211,153,.25); background: rgba(52,211,153,.06); color: #a7f3d0; }
+    .guard-result.denied { border: 1px solid rgba(248,113,113,.3); background: rgba(248,113,113,.08); color: #fecaca; }
+    .guard-code { margin-top: 14px; padding: 10px 12px; border: 1px solid #1e293b; border-radius: 9px; background: #070b12; color: #93c5fd; font-family: var(--mono); font-size: 12.5px; overflow-x: auto; }
+
+    /* Architecture */
+    .diagram { padding: 26px 22px; display: grid; gap: 18px; }
+    .arch-row { display: grid; grid-template-columns: minmax(0, .8fr) auto minmax(0, 1.4fr) auto minmax(0, 1fr); gap: 10px; align-items: stretch; }
+    .arch-node { display: flex; flex-direction: column; justify-content: center; gap: 5px; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: rgba(7,11,18,.5); }
+    .arch-node strong { font-size: 14px; color: #edf3fb; }
+    .arch-node span { color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .arch-node.core { border-color: rgba(96,165,250,.35); background: linear-gradient(180deg, rgba(37,99,235,.14), rgba(15,23,42,.6)); }
+    .arch-node.db.ro { border-color: rgba(52,211,153,.3); }
+    .arch-node.db.ro strong { color: #a7f3d0; }
+    .arch-pills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+    .arch-pills span { padding: 2px 7px; border-radius: 999px; border: 1px solid rgba(96,165,250,.2); color: #bfdbfe; font-size: 11px; }
+    .arch-arrow { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--faint); font-size: 11px; white-space: nowrap; }
+    .arch-arrow b { color: var(--muted); font-weight: 500; }
+    .arch-arrow .line { font-size: 18px; line-height: 1; color: #64748b; }
+    .arch-arrow.readonly .line, .arch-arrow.readonly b { color: var(--green); }
+    .arch-col { display: grid; gap: 10px; }
+    .mini-cards { margin-top: 16px; }
+    .mini-card { padding: 18px; border: 1px solid var(--border); border-radius: 13px; background: rgba(15,23,42,.55); }
+    .mini-card h3 { margin: 0 0 5px; font-size: 15px; }
+    .mini-card p { margin: 0; color: var(--muted); font-size: 13px; }
+
+    /* Deploy / compat */
+    .split { display: grid; grid-template-columns: 1.1fr .9fr; gap: 30px; align-items: start; }
+    .checks { list-style: none; padding: 0; margin: 20px 0 0; display: grid; gap: 11px; }
+    .checks li { position: relative; padding-left: 26px; color: #cbd5e1; font-size: 14px; }
+    .checks li::before { content: "✓"; position: absolute; left: 0; top: 0; color: var(--green); font-weight: 800; }
+    .compat { padding: 22px; }
+    .compat h3 { margin: 0 0 12px; font-size: 18px; }
+    .compat dl { margin: 0; display: grid; gap: 8px; }
+    .compat .row { display: flex; justify-content: space-between; gap: 14px; padding-bottom: 8px; border-bottom: 1px solid rgba(30,41,59,.7); font-size: 13px; }
+    .compat .row:last-child { border-bottom: 0; padding-bottom: 0; }
+    .compat dt { color: var(--muted); }
+    .compat dd { margin: 0; color: #dbe5f3; text-align: right; font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+    .compat .more { display: inline-flex; align-items: center; gap: 5px; margin-top: 14px; font-size: 13px; font-weight: 600; }
+
+    /* Quickstart */
+    .quickstart { padding: 26px; }
+    .qs-tabs { display: inline-flex; gap: 4px; padding: 3px; margin-bottom: 14px; border: 1px solid var(--border); border-radius: 10px; background: rgba(7,11,18,.6); }
+    .qs-tab { border: 0; background: transparent; color: var(--muted); padding: 7px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; }
+    .qs-tab.active { background: rgba(96,165,250,.16); color: #dbeafe; }
+    .code-wrap { position: relative; }
+    pre { margin: 0; padding: 18px 110px 18px 18px; overflow-x: auto; border-radius: 11px; border: 1px solid #1e293b; background: #05080e; color: #cbd5e1; font-size: 13.5px; line-height: 1.75; }
+    code { font-family: var(--mono); }
+    .copy-btn { position: absolute; top: 10px; right: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border-2); background: rgba(17,28,50,.92); color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; transition: color .16s, border-color .16s, background .16s; }
+    .copy-btn:hover { color: var(--text); border-color: #475569; }
+    .copy-btn.done { color: var(--green); border-color: rgba(52,211,153,.4); background: rgba(52,211,153,.08); }
+    .copy-btn.fail { color: var(--amber); border-color: rgba(251,191,36,.4); background: rgba(251,191,36,.08); }
+    .footnote { margin: 14px 0 0; color: var(--faint); font-size: 13px; }
+    .footnote code { color: #bfdbfe; }
+
+    /* FAQ */
+    .faq { display: grid; gap: 10px; }
+    details.faq-item { border: 1px solid var(--border); border-radius: 12px; background: rgba(15,23,42,.55); overflow: hidden; }
+    details.faq-item summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 15px 18px; cursor: pointer; font-weight: 600; font-size: 14.5px; color: #e2e8f2; }
+    details.faq-item summary::-webkit-details-marker { display: none; }
+    details.faq-item summary .chev { color: var(--faint); transition: transform .2s; flex: none; font-size: 18px; line-height: 1; }
+    details.faq-item[open] summary .chev { transform: rotate(45deg); color: var(--accent); }
+    .faq-body { padding: 0 18px 16px; color: var(--muted); font-size: 14px; }
+    .faq-body p { margin: 0; }
+
+    /* Footer */
+    footer { margin-top: 88px; border-top: 1px solid var(--border); padding: 28px 0 42px; color: var(--faint); font-size: 13px; }
+    .footer-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
     .footer-links { display: flex; flex-wrap: wrap; gap: 18px; }
     .footer-links a { color: var(--muted); }
-    @media (max-width: 820px) {
-      .grid { grid-template-columns: 1fr; }
-      .split, .boundary { grid-template-columns: 1fr; }
-      .split figure { order: 2; }
-      nav.links { gap: 12px; font-size: 13px; }
-      nav.links a.hide-sm { display: none; }
-      main { padding-top: 44px; }
+
+    /* Lightbox */
+    .lightbox[hidden] { display: none; }
+    .lightbox { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 24px; }
+    .lightbox-backdrop { position: absolute; inset: 0; background: rgba(3,6,12,.86); backdrop-filter: blur(6px); }
+    .lightbox-dialog { position: relative; z-index: 1; width: min(1280px, 100%); max-height: 92vh; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+    .lightbox-dialog img { display: block; max-width: 100%; max-height: 78vh; border: 1px solid #334155; border-radius: 12px; background: #080d16; box-shadow: 0 30px 100px rgba(0,0,0,.65); }
+    .lb-close, .lb-nav { position: absolute; display: grid; place-items: center; border: 1px solid var(--border-2); background: rgba(15,23,42,.92); color: var(--text); cursor: pointer; }
+    .lb-close { top: -6px; right: -6px; width: 36px; height: 36px; border-radius: 50%; font-size: 22px; line-height: 1; z-index: 2; }
+    .lb-nav { top: 50%; transform: translateY(-50%); width: 40px; height: 56px; border-radius: 10px; font-size: 28px; line-height: 1; }
+    .lb-nav.prev { left: -8px; }
+    .lb-nav.next { right: -8px; }
+    .lb-close:hover, .lb-nav:hover { border-color: #64748b; background: rgba(30,41,59,.95); }
+    #lbCaption { margin: 0; color: #cbd5e1; font-size: 13.5px; text-align: center; max-width: 860px; }
+
+    html[lang="en"] h1 { max-width: 1000px; font-size: clamp(30px, 5vw, 48px); }
+
+    @media (max-width: 960px) {
+      nav.links { gap: 14px; font-size: 13px; }
+      .hide-md { display: none; }
+      .arch-row { grid-template-columns: 1fr; }
+      .arch-arrow { flex-direction: row; justify-content: flex-start; padding-left: 6px; }
+      .arch-arrow .line { transform: rotate(90deg); }
+      .arch-col { grid-template-columns: 1fr 1fr; }
+      .split { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 760px) {
+      .wrap { width: min(1120px, calc(100% - 28px)); }
+      nav.links { display: none; }
+      .brand { font-size: 15px; }
+      .brand small { display: none; }
+      .nav-inner { gap: 10px; }
+      .nav-actions { gap: 8px; }
+      .gh-btn { padding: 0 9px; }
+      .gh-btn span { display: none; }
+      .sandbox-head { flex-wrap: wrap; }
+      .quickstart { padding: 18px; }
+      main { padding-top: 46px; }
+      section { margin-top: 68px; }
+      .grid.three, .grid.two { grid-template-columns: 1fr; }
+      .sandbox { padding: 20px; }
+      .sandbox-stats { grid-template-columns: 1fr; }
+      .preview-caption { flex-direction: column; align-items: flex-start; gap: 4px; }
+      .arch-col { grid-template-columns: 1fr; }
+      pre { padding-right: 18px; padding-top: 46px; }
+      .copy-btn { top: 8px; right: 8px; }
+      .lb-nav.prev { left: 2px; }
+      .lb-nav.next { right: 2px; }
+      .lightbox { padding: 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+      .js .reveal { opacity: 1; transform: none; }
     }
   </style>
 </head>
 <body>
   <header class="nav">
     <div class="wrap nav-inner">
-      <a class="brand" href="./">
+      <a class="brand" href="#top">
         <span class="brand-mark" aria-hidden="true">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
         </span>
-        <span>Multica Control Plane <small>· 治理与成本</small></span>
+        <span>Multica Control Plane <small data-en="· governance &amp; cost">· 治理与成本</small></span>
       </a>
       <nav class="links" aria-label="主导航">
-        <a href="#features">能力</a>
-        <a href="#quickstart">快速开始</a>
-        <a class="hide-sm" href="https://github.com/Mryysh/multica-control-plane/blob/main/docs/DESIGN.md">设计规范</a>
-        <a href="https://github.com/Mryysh/multica-control-plane">GitHub</a>
+        <a href="#features" data-en="Capabilities">能力</a>
+        <a href="#sandbox" data-en="Cost demo">成本演示</a>
+        <a href="#boundary" data-en="Boundary">只读边界</a>
+        <a href="#architecture" data-en="Architecture">架构</a>
+        <a href="#quickstart" data-en="Quick start">快速开始</a>
       </nav>
+      <div class="nav-actions">
+        <button class="lang-btn" id="langToggle" type="button" aria-label="Switch to English">EN</button>
+        <a class="gh-btn" href="https://github.com/Mryysh/multica-control-plane" target="_blank" rel="noopener" aria-label="GitHub repository">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+          <span>GitHub</span>
+        </a>
+      </div>
     </div>
   </header>
 
-  <main class="wrap">
+  <main id="top" class="wrap">
     <section class="hero" style="margin-top:0">
-      <span class="badge"><span class="dot"></span> v0.1.0 · 非官方社区项目 · Apache-2.0</span>
-      <h1>自托管 Multica 的<br><span class="grad">只读治理与成本控制台</span></h1>
-      <p class="lead">看懂成本是否可信，看住访问是否合规，看紧运行时与客户端是否健康。</p>
-      <p class="sub">单个 Go 二进制 + 一个控制面 Postgres，直接只读 Multica 数据库；零埋点、默认不写 Multica 业务数据。</p>
+      <div class="badge"><span class="dot" aria-hidden="true"></span><span data-en="v0.1.0 · Independent community project · Apache-2.0">v0.1.0 · 非官方社区项目 · Apache-2.0</span></div>
+      <h1><span data-en="For self-hosted Multica">自托管 Multica 的</span><br><span class="grad" data-en="read-only governance &amp; cost console">只读治理与成本控制台</span></h1>
+      <p class="lead" data-en="Know whether your costs are trustworthy, your access is governed, and your runtimes and clients are healthy.">看懂成本是否可信，看住访问是否合规，看紧运行时与客户端是否健康。</p>
+      <p class="sub" data-en="Single Go binary + one control-plane Postgres. Reads the Multica database directly in read-only mode — zero instrumentation, no writes to Multica data.">单个 Go 二进制 + 一个控制面 Postgres，直接只读 Multica 数据库；零埋点、默认不写 Multica 业务数据。</p>
       <div class="actions">
-        <a class="btn primary" href="https://github.com/Mryysh/multica-control-plane">GitHub 源码</a>
-        <a class="btn" href="#quickstart">快速开始</a>
+        <a class="btn primary" href="#quickstart"><span data-en="Quick start">快速开始</span> <span aria-hidden="true">→</span></a>
+        <a class="btn" href="https://github.com/Mryysh/multica-control-plane" target="_blank" rel="noopener">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+          <span data-en="Source on GitHub">GitHub 源码</span>
+        </a>
       </div>
-      <div class="meta">简体中文 / English · 内置演示模式 · 只读安全边界</div>
-      <figure class="shot">
-        <img src="screenshots/overview-zh.png" alt="Multica Control Plane 总览页面" loading="eager">
-      </figure>
+      <div class="chips">
+        <span class="chip"><i class="chip-dot" aria-hidden="true"></i><span data-en="Single Go binary">单 Go 二进制</span></span>
+        <span class="chip"><i class="chip-dot green" aria-hidden="true"></i><span data-en="Read-only Multica access">只读接入 Multica</span></span>
+        <span class="chip"><i class="chip-dot indigo" aria-hidden="true"></i><span data-en="Chinese / English UI">中英双语界面</span></span>
+        <span class="chip"><i class="chip-dot amber" aria-hidden="true"></i><span data-en="Built-in demo mode">内置演示模式</span></span>
+        <span class="chip"><i class="chip-dot green" aria-hidden="true"></i><span data-en="Verified against Multica v0.18.0">已按 Multica v0.18.0 验证</span></span>
+      </div>
     </section>
 
-    <section id="features">
-      <h2>三件管理员真正关心的事</h2>
-      <p class="intro">不做通用 BI 平台，也不替代 LLM 观测工具；只把自托管 Multica 日常最需要的治理视图做清楚。</p>
-      <div class="grid">
-        <article class="card">
+    <section class="preview-wrap reveal" id="showcase" aria-label="产品界面预览">
+      <div class="window">
+        <div class="window-bar">
+          <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="window-tabs" role="tablist" aria-label="界面预览">
+            <button class="wtab active" role="tab" id="tab-overview" aria-selected="true" aria-controls="previewPanel" data-preview="overview" data-en="Overview">总览</button>
+            <button class="wtab" role="tab" id="tab-ops" aria-selected="false" aria-controls="previewPanel" data-preview="ops" data-en="Ops monitor">运行监控</button>
+          </div>
+          <button class="zoom-btn" id="openLightbox" type="button" aria-label="放大查看截图">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v6M8 11h6"/></svg>
+            <span data-en="Zoom">放大</span>
+          </button>
+        </div>
+        <div class="preview-panel" id="previewPanel" role="tabpanel" aria-labelledby="tab-overview" title="点击放大查看">
+          <img id="previewImg" src="screenshots/overview-zh.png" alt="Multica Control Plane 总览页面（演示模式）">
+        </div>
+        <div class="preview-caption">
+          <p id="previewDesc">跨工作区总览：成本、Token、任务进度、运行时与告警一屏掌握。</p>
+          <span class="hint" data-en="Demo mode screenshot · click to zoom">演示模式截图 · 点击可放大</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="reveal">
+      <div class="section-head">
+        <span class="eyebrow" data-en="CORE CAPABILITIES">核心能力</span>
+        <h2 data-en="Three things self-hosted Multica makes hard to see">把自托管 Multica 最难看清的三件事做透</h2>
+        <p class="intro" data-en="Not a general BI platform and not an LLM observability tool — just the governance views a self-hosted Multica deployment needs.">不做通用 BI 平台，也不替代 LLM 观测工具；只把自托管 Multica 日常最需要的治理视图做清楚。</p>
+      </div>
+      <div class="grid three">
+        <article class="feat-card cost">
+          <div class="feat-icon" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg></div>
           <span class="tag">COST</span>
-          <h3>可信成本</h3>
-          <p>按成员、智能体、工作区、模型、供应商、项目、小队、运行时 8 个维度归因；官方价优先，本地价目、别名与不计价清单兜底；未映射模型补齐建议、汇总与明细对账、数据新鲜度校验。</p>
+          <h3 data-en="Trustworthy cost">可信成本</h3>
+          <p data-en="Attribution across 8 dimensions; official prices first with local overrides, aliases and a not-priced list; unpriced-model hints, summary-vs-detail reconciliation and freshness checks.">按成员、智能体、工作区、模型、供应商、项目、小队、运行时 8 个维度归因；官方价优先，本地价目、别名与不计价清单兜底；未映射模型提示、汇总与明细对账、数据新鲜度校验。</p>
+          <ul class="mini-list">
+            <li data-en="8 dimensions: member, agent, workspace, model, provider, project, squad, runtime">成员 / 智能体 / 工作区 / 模型等 8 维归因</li>
+            <li data-en="Official prices first, local overlay as fallback">官方价优先，本地价目与别名兜底</li>
+            <li data-en="Reconciliation and data freshness checks">汇总对账与数据新鲜度检查</li>
+          </ul>
         </article>
-        <article class="card">
+        <article class="feat-card access">
+          <div class="feat-icon" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
           <span class="tag">ACCESS</span>
-          <h3>访问与审计</h3>
-          <p>管理员 / 只读运营两类角色；访问名单、会话撤销、本地账号、API Token 与通用 OIDC；登录、导出和治理写操作写入统一审计日志。</p>
+          <h3 data-en="Access &amp; audit">访问与审计</h3>
+          <p data-en="Admin and read-only operator roles; access list, session revocation, local accounts, API tokens and OIDC; login, export and governance writes go to a unified audit log.">管理员 / 只读运营两类角色；访问名单、会话撤销、本地账号、API Token 与通用 OIDC；登录、导出和治理写操作写入统一审计日志。</p>
+          <ul class="mini-list">
+            <li data-en="Admin / read-only operator roles">管理员 / 只读运营角色</li>
+            <li data-en="Access list, sessions, OIDC and API tokens">访问名单、会话、OIDC 与 API Token</li>
+            <li data-en="Unified audit log">统一审计日志</li>
+          </ul>
         </article>
-        <article class="card">
+        <article class="feat-card health">
+          <div class="feat-icon" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-7 5 14L17 12h4"/></svg></div>
           <span class="tag">HEALTH</span>
-          <h3>运行健康</h3>
-          <p>实例健康检查、任务队列等待、数据源新鲜度与跨维度核对；运行时、客户端和 daemon 版本分布，以及失败运行概览。</p>
+          <h3 data-en="Runtime health">运行健康</h3>
+          <p data-en="Service health checks, task queue wait, data freshness and cross-dimension reconciliation; runtime, client and daemon version distribution plus failed-run overview.">实例健康检查、任务队列等待、数据源新鲜度与跨维度核对；运行时、客户端和 daemon 版本分布，以及失败运行概览。</p>
+          <ul class="mini-list">
+            <li data-en="Instance health, queue pressure, freshness">实例健康、队列压力与数据新鲜度</li>
+            <li data-en="Runtime, client and daemon versions">运行时、客户端与守护进程版本</li>
+            <li data-en="Failed-run overview and reconciliation">失败运行概览与跨维度核对</li>
+          </ul>
         </article>
       </div>
     </section>
 
-    <section class="split">
-      <figure>
-        <img src="screenshots/ops-zh.png" alt="Multica Control Plane 运行监控页面" loading="lazy">
-      </figure>
+    <section id="sandbox" class="reveal">
+      <div class="sandbox card">
+        <div class="sandbox-head">
+          <div>
+            <span class="eyebrow" data-en="INTERACTIVE DEMO">交互演示</span>
+            <h2 data-en="Cost attribution · interactive demo">成本归因 · 交互演示</h2>
+            <p data-en="Switch dimensions to see how the same sample spend is attributed. Demo data only — it illustrates how the console works.">切换维度，查看同一份示例成本如何被归因。以下为演示数据，仅用于说明口径。</p>
+          </div>
+          <span class="demo-badge" data-en="Sample data">示例数据</span>
+        </div>
+        <div class="sandbox-stats">
+          <div><span data-en="Total cost">总费用</span><strong id="sbTotal">$2,847.60</strong></div>
+          <div><span data-en="Total tokens">总 Token</span><strong>4.82M</strong></div>
+          <div><span data-en="Run tasks">运行任务</span><strong>1,286</strong></div>
+        </div>
+        <div class="dims" id="dimTabs" role="tablist" aria-label="成本归因维度"></div>
+        <div class="bars" id="dimBars" role="tabpanel"></div>
+      </div>
+    </section>
+
+    <section id="boundary" class="reveal">
+      <div class="section-head">
+        <span class="eyebrow" data-en="READ-ONLY BY DESIGN">只读设计</span>
+        <h2 data-en="Read-only boundary &amp; role permissions">只读边界与角色权限</h2>
+        <p class="intro" data-en="See what each role can do, and what happens if someone tries to write to Multica.">看看每个角色能做什么，以及尝试写入 Multica 时会发生什么。</p>
+      </div>
+      <div class="grid two">
+        <div class="role-card card">
+          <h3 data-en="Role capabilities">角色能力对照</h3>
+          <div class="seg" role="tablist" aria-label="角色">
+            <button class="role-btn active" type="button" data-role="admin" role="tab" aria-selected="true" data-en="Admin">管理员</button>
+            <button class="role-btn" type="button" data-role="operator" role="tab" aria-selected="false" data-en="Read-only operator">只读运营</button>
+          </div>
+          <ul class="perm-list" id="permList"></ul>
+        </div>
+        <div class="guard-card card">
+          <h3 data-en="Write to Multica?">向 Multica 写入？</h3>
+          <p data-en="The console reads the Multica database through a read-only account and read-only transactions. It exposes no write endpoints and stores no upstream admin token.">控制面只使用只读账号和只读事务读取 Multica 数据库，不提供任何写入接口，也不保存上游管理员令牌。</p>
+          <button class="try-btn" id="writeAttempt" type="button">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+            <span data-en="Try writing to Multica">尝试写入 Multica</span>
+          </button>
+          <div class="guard-result idle" id="guardResult" aria-live="polite">只读边界生效中：没有可用的写入通道。</div>
+          <div class="guard-code">default_transaction_read_only = on</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="architecture" class="reveal">
+      <div class="section-head">
+        <span class="eyebrow" data-en="ARCHITECTURE">架构</span>
+        <h2 data-en="One binary, two clear boundaries">一个二进制，两条清晰边界</h2>
+        <p class="intro" data-en="Everything except the read-only Multica database lives in one deployable unit.">除只读接入的 Multica 数据库外，所有组件都在一个可部署单元里。</p>
+      </div>
+      <div class="diagram card">
+        <div class="arch-row">
+          <div class="arch-node">
+            <strong data-en="Browser">浏览器</strong>
+            <span data-en="Chinese / English · sessions / RBAC / audit">中文 / English · 会话 / RBAC / 审计</span>
+          </div>
+          <div class="arch-arrow" aria-hidden="true">
+            <span class="line">→</span>
+            <b>HTTP :8091</b>
+          </div>
+          <div class="arch-node core">
+            <strong>Multica Control Plane</strong>
+            <span data-en="Single Go binary · embedded React frontend">单个 Go 二进制 · 内嵌 React 前端</span>
+            <div class="arch-pills">
+              <span>HTTP API</span><span>RBAC</span><span data-en="Cost engine">成本引擎</span><span data-en="Read-only store">只读查询</span>
+            </div>
+          </div>
+          <div class="arch-arrow" aria-hidden="true">
+            <span class="line">⇄</span>
+            <b data-en="read / write">可写</b>
+            <span class="line" style="margin-top:4px">←</span>
+            <b class="readonly" data-en="read only">只读</b>
+          </div>
+          <div class="arch-col">
+            <div class="arch-node db">
+              <strong>Control Postgres</strong>
+              <span data-en="Sessions · audit · access list · pricing · settings">会话 · 审计 · 访问名单 · 价目 · 配置</span>
+            </div>
+            <div class="arch-node db ro">
+              <strong>Multica Postgres</strong>
+              <span data-en="Read-only account · read-only transactions">只读账号 · 只读事务</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="grid three mini-cards">
+        <div class="mini-card">
+          <h3 data-en="Zero instrumentation">零埋点</h3>
+          <p data-en="No agents or collectors inside Multica; queries read existing tables directly.">不在 Multica 内安装 agent 或采集器，直接只读查询现有表。</p>
+        </div>
+        <div class="mini-card">
+          <h3 data-en="No business writes">不写业务数据</h3>
+          <p data-en="No write endpoints to Multica, no upstream admin token, no Multica schema changes.">不提供写入 Multica 的接口，不持有上游管理员令牌，不修改 Multica schema。</p>
+        </div>
+        <div class="mini-card">
+          <h3 data-en="Single deployable unit">单二进制交付</h3>
+          <p data-en="One Go binary with embedded frontend plus one control-plane Postgres.">单个 Go 二进制内嵌前端，只需额外一个控制面 Postgres。</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="deploy" class="split reveal">
       <div>
-        <h2>轻量、只读、易部署</h2>
+        <span class="eyebrow" data-en="DEPLOYMENT">部署</span>
+        <h2 data-en="Lightweight, read-only, easy to deploy" style="margin:0 0 12px;font-size:clamp(25px,3.4vw,34px);letter-spacing:-.02em;">轻量、只读、易部署</h2>
         <ul class="checks">
-          <li>单 Go 二进制内嵌前端，只需一个控制面 Postgres</li>
-          <li>只读连接 Multica 库，不提供写入接口，不持有上游管理员令牌</li>
-          <li>零埋点、零数据复制；不修改 Multica schema</li>
-          <li>官方 Docker Compose 一体化部署，内置演示模式</li>
-          <li>简体中文与 English，全站一致的设计规范和组件</li>
+          <li data-en="Single Go binary with embedded frontend; only one control-plane Postgres">单 Go 二进制内嵌前端，只需一个控制面 Postgres</li>
+          <li data-en="Reads Multica through a read-only account; no write endpoints or upstream admin token">只读连接 Multica 库，不提供写入接口，不持有上游管理员令牌</li>
+          <li data-en="Zero instrumentation and no data copying; does not modify Multica schema">零埋点、零数据复制；不修改 Multica schema</li>
+          <li data-en="Docker Compose all-in-one deployment with built-in demo mode">官方 Docker Compose 一体化部署，内置演示模式</li>
+          <li data-en="Simplified Chinese and English with a consistent design system">简体中文与 English，全站一致的设计规范和组件</li>
         </ul>
       </div>
+      <aside class="compat card" aria-label="兼容性基线">
+        <span class="eyebrow" data-en="VERIFIED BASELINE">验证基线</span>
+        <h3 data-en="Aligned with Multica v0.18.0">已对齐 Multica v0.18.0</h3>
+        <dl>
+          <div class="row"><dt data-en="Version">版本</dt><dd>v0.18.0 · 2026-12-28</dd></div>
+          <div class="row"><dt data-en="Migration">迁移版本</dt><dd>1062_browser_push_expires_idx</dd></div>
+          <div class="row"><dt data-en="Verification">验证方式</dt><dd data-en="Clean-DB probes + official instance test">空库兼容探针 + 官方实例联调</dd></div>
+        </dl>
+        <a class="more" href="https://github.com/Mryysh/multica-control-plane/blob/main/docs/compat-matrix.md" target="_blank" rel="noopener"><span data-en="Compatibility matrix">兼容矩阵</span> <span aria-hidden="true">→</span></a>
+      </aside>
     </section>
 
-    <section class="boundary">
-      <div class="box">
-        <h3>适合谁</h3>
-        <p>正在自托管 Multica、需要跨工作区查看成本与用量、管理控制台访问和审计、跟踪运行时与客户端版本的管理员、运维和团队负责人。</p>
+    <section id="quickstart" class="reveal">
+      <div class="section-head">
+        <span class="eyebrow" data-en="GET STARTED">快速开始</span>
+        <h2 data-en="Quick start">快速开始</h2>
+        <p class="intro" data-en="Try the demo mode first — no database required.">先跑演示模式，不需要数据库。</p>
       </div>
-      <div class="box">
-        <h3>不做什么</h3>
-        <p>不修改 Multica 业务数据；不包含 LLM traces、评测、Prompt 管理。</p>
-      </div>
-    </section>
-
-    <section id="quickstart" class="quickstart">
-      <h2>快速开始</h2>
-      <p class="intro">演示模式不需要数据库：</p>
-      <pre><code>cp .env.example .env.local
+      <div class="quickstart card">
+        <div class="qs-tabs" role="tablist" aria-label="启动方式">
+          <button class="qs-tab active" type="button" role="tab" aria-selected="true" data-qs="docker" data-en="Docker Compose">Docker Compose</button>
+          <button class="qs-tab" type="button" role="tab" aria-selected="false" data-qs="local" data-en="Local dev">本地开发</button>
+        </div>
+        <div class="code-wrap">
+          <pre><code id="qsCode">cp .env.example .env.local
 docker compose up -d --build
 # 打开 http://localhost:8091</code></pre>
-      <p class="footnote">未接入真实库时保持 <code>DEMO_MODE=1</code> 即可预览演示数据；生产环境请配置只读 Multica 连接串、登录方式与 <code>SESSION_SECRET</code>。详见 <a href="https://github.com/Mryysh/multica-control-plane#quick-start">README</a>。</p>
+          <button class="copy-btn" id="copyBtn" type="button" aria-label="复制命令">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+            <span id="copyLabel">复制</span>
+          </button>
+        </div>
+        <p class="footnote" data-en-html="Keep <code>DEMO_MODE=1</code> to preview demo data without a real database. For production, configure the read-only Multica DSN, sign-in method and <code>SESSION_SECRET</code>. See README for details.">未接入真实库时保持 <code>DEMO_MODE=1</code> 即可预览演示数据；生产环境请配置只读 Multica 连接串、登录方式与 <code>SESSION_SECRET</code>。详见 README。</p>
+      </div>
+    </section>
+
+    <section id="faq" class="reveal">
+      <div class="section-head">
+        <span class="eyebrow" data-en="FAQ">常见问题</span>
+        <h2 data-en="Questions, answered">常见问题</h2>
+      </div>
+      <div class="faq">
+        <details class="faq-item">
+          <summary><span data-en="Will it modify Multica data or schema?">会修改 Multica 数据或 schema 吗？</span><span class="chev" aria-hidden="true">+</span></summary>
+          <div class="faq-body"><p data-en="No. It connects with a read-only account and enables read-only transactions. It only writes its own control-plane database and exposes no write endpoints to Multica.">不会。控制面使用只读账号并启用只读事务，只写自己的控制面数据库，不提供向 Multica 写入的接口。</p></div>
+        </details>
+        <details class="faq-item">
+          <summary><span data-en="How is this different from Multica's built-in usage view?">和 Multica 自带的用量视图是什么关系？</span><span class="chev" aria-hidden="true">+</span></summary>
+          <div class="faq-body"><p data-en="Multica shows cost per run, per agent and per issue. The console adds cross-workspace 8-dimension attribution, local price overrides and reconciliation, access audit and runtime health.">Multica 已提供单次运行、智能体和任务维度的成本视图；控制台补充跨工作区 8 维归因、本地价目覆盖与对账、访问审计与运行健康。</p></div>
+        </details>
+        <details class="faq-item">
+          <summary><span data-en="Which Multica versions are supported?">兼容哪些 Multica 版本？</span><span class="chev" aria-hidden="true">+</span></summary>
+          <div class="faq-body"><p data-en-html="The verified baseline is Multica v0.18.0 (migration 1062_browser_push_expires_idx), covered by clean-database read-only probes and a local official-instance test. Run <code>make compat</code> before upgrading upstream.">已验证基线是 Multica v0.18.0（迁移 1062_browser_push_expires_idx），已通过空库只读兼容探针与本地官方实例联调；升级上游前运行 <code>make compat</code>。</p></div>
+        </details>
+        <details class="faq-item">
+          <summary><span data-en="Does it include LLM traces, evals or prompt management?">包含 LLM traces、评测或 Prompt 管理吗？</span><span class="chev" aria-hidden="true">+</span></summary>
+          <div class="faq-body"><p data-en="No. It focuses on governance and cost; pair it with your existing observability stack if needed.">不包含。控制台聚焦治理与成本；如需链路追踪或评测，可搭配现有观测体系。</p></div>
+        </details>
+      </div>
     </section>
   </main>
 
   <footer>
     <div class="wrap footer-inner">
-      <span>Multica Control Plane · 基于 Multica 生态构建</span>
+      <span data-en="Multica Control Plane · Built for the Multica ecosystem">Multica Control Plane · 基于 Multica 生态构建</span>
       <div class="footer-links">
-        <a href="https://github.com/Mryysh/multica-control-plane">GitHub</a>
-        <a href="https://github.com/Mryysh/multica-control-plane/blob/main/docs/architecture.md">架构</a>
-        <a href="https://github.com/Mryysh/multica-control-plane/blob/main/README.en.md">English</a>
-        <a href="https://github.com/Mryysh/multica-control-plane/blob/main/LICENSE">Apache-2.0</a>
+        <a href="https://github.com/Mryysh/multica-control-plane" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/Mryysh/multica-control-plane/releases/tag/v0.1.0" target="_blank" rel="noopener" data-en="Release">发布页</a>
+        <a href="https://github.com/Mryysh/multica-control-plane/blob/main/docs/architecture.md" target="_blank" rel="noopener" data-en="Architecture">架构</a>
+        <a href="https://github.com/Mryysh/multica-control-plane/blob/main/docs/compat-matrix.md" target="_blank" rel="noopener" data-en="Compatibility">兼容矩阵</a>
+        <a href="https://github.com/Mryysh/multica-control-plane/blob/main/docs/DESIGN.md" target="_blank" rel="noopener" data-en="Design rules">设计规范</a>
+        <a href="https://github.com/Mryysh/multica-control-plane/blob/main/README.en.md" target="_blank" rel="noopener">English README</a>
+        <a href="https://github.com/Mryysh/multica-control-plane/blob/main/LICENSE" target="_blank" rel="noopener">Apache-2.0</a>
       </div>
     </div>
   </footer>
+
+  <div class="lightbox" id="lightbox" hidden>
+    <div class="lightbox-backdrop" data-close="1"></div>
+    <div class="lightbox-dialog" role="dialog" aria-modal="true" aria-labelledby="lbCaption">
+      <button class="lb-close" id="lbClose" type="button" aria-label="关闭">×</button>
+      <button class="lb-nav prev" id="lbPrev" type="button" aria-label="上一张">‹</button>
+      <img id="lbImg" src="" alt="">
+      <button class="lb-nav next" id="lbNext" type="button" aria-label="下一张">›</button>
+      <p id="lbCaption"></p>
+    </div>
+  </div>
+  <script>
+  (function () {
+    'use strict';
+    var docEl = document.documentElement;
+    docEl.classList.add('js');
+    function $(sel, root) { return (root || document).querySelector(sel); }
+    function $all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+    var REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+    var state = { lang: 'zh', preview: 'overview', dim: 'model', role: 'admin', guardTried: false, qs: 'docker', copyState: 'idle', lightboxOpen: false };
+
+    $all('[data-en]').forEach(function (el) {
+      if (!el.hasAttribute('data-zh')) el.setAttribute('data-zh', el.textContent);
+    });
+    $all('[data-en-html]').forEach(function (el) {
+      if (!el.hasAttribute('data-zh-html')) el.setAttribute('data-zh-html', el.innerHTML);
+    });
+
+    var META = {
+      zh: {
+        title: 'Multica Control Plane — 自托管 Multica 的只读治理与成本控制台',
+        desc: '面向自托管 Multica 的只读治理控制台：可信成本归因、访问与审计、运行时与客户端健康。单二进制部署，不修改 Multica 数据。'
+      },
+      en: {
+        title: 'Multica Control Plane — Read-only governance & cost console for self-hosted Multica',
+        desc: 'A read-only governance console for self-hosted Multica: trustworthy cost attribution, access and audit, runtime and client health. Single-binary deployment, no writes to Multica data.'
+      }
+    };
+
+    var PREVIEWS = {
+      overview: {
+        zh: {
+          src: 'screenshots/overview-zh.png',
+          alt: 'Multica Control Plane 总览页面（演示模式）',
+          desc: '跨工作区总览：成本、Token、任务进度、运行时与告警一屏掌握。'
+        },
+        en: {
+          src: 'screenshots/overview-en.png',
+          alt: 'Multica Control Plane overview page (demo mode)',
+          desc: 'Cross-workspace overview: cost, tokens, task progress, runtimes and alerts at a glance.'
+        }
+      },
+      ops: {
+        zh: {
+          src: 'screenshots/ops-zh.png',
+          alt: 'Multica Control Plane 运行监控页面（演示模式）',
+          desc: '运行监控：实例健康、任务队列压力、数据新鲜度与跨维度核对。'
+        },
+        en: {
+          src: 'screenshots/ops-en.png',
+          alt: 'Multica Control Plane ops monitor page (demo mode)',
+          desc: 'Ops monitor: instance health, task queue pressure, data freshness and cross-dimension reconciliation.'
+        }
+      }
+    };
+    var PREVIEW_ORDER = ['overview', 'ops'];
+
+    var DIMENSIONS = [
+      { key: 'member', zh: '成员', en: 'Member', items: [
+        { zh: '林予', en: 'Lin Yu', v: 1120.40 },
+        { zh: '周然', en: 'Zhou Ran', v: 845.20 },
+        { zh: '陈默', en: 'Chen Mo', v: 512.00 },
+        { zh: '赵清', en: 'Zhao Qing', v: 240.00 },
+        { zh: '其他', en: 'Other', v: 130.00 }
+      ]},
+      { key: 'agent', zh: '智能体', en: 'Agent', items: [
+        { zh: 'Code Reviewer', en: 'Code Reviewer', v: 936.50 },
+        { zh: 'Test Runner', en: 'Test Runner', v: 712.30 },
+        { zh: 'Doc Writer', en: 'Doc Writer', v: 598.40 },
+        { zh: 'Release Bot', en: 'Release Bot', v: 420.10 },
+        { zh: '其他', en: 'Other', v: 180.30 }
+      ]},
+      { key: 'workspace', zh: '工作区', en: 'Workspace', items: [
+        { zh: '核心平台', en: 'Core Platform', v: 1310.20 },
+        { zh: '移动端', en: 'Mobile', v: 742.80 },
+        { zh: '数据平台', en: 'Data Platform', v: 486.60 },
+        { zh: '开放平台', en: 'Open Platform', v: 218.00 },
+        { zh: '其他', en: 'Other', v: 90.00 }
+      ]},
+      { key: 'model', zh: '模型', en: 'Model', items: [
+        { zh: 'claude-sonnet-4-5', en: 'claude-sonnet-4-5', v: 985.40 },
+        { zh: 'gpt-5', en: 'gpt-5', v: 742.10 },
+        { zh: 'deepseek-v3', en: 'deepseek-v3', v: 528.60 },
+        { zh: 'claude-haiku-4-5', en: 'claude-haiku-4-5', v: 342.30 },
+        { zh: '其他', en: 'Other', v: 249.20 }
+      ]},
+      { key: 'provider', zh: '供应商', en: 'Provider', items: [
+        { zh: 'Anthropic', en: 'Anthropic', v: 1210.60 },
+        { zh: 'OpenAI', en: 'OpenAI', v: 780.40 },
+        { zh: 'DeepSeek', en: 'DeepSeek', v: 486.20 },
+        { zh: 'Cursor', en: 'Cursor', v: 236.40 },
+        { zh: '其他', en: 'Other', v: 134.00 }
+      ]},
+      { key: 'project', zh: '项目', en: 'Project', items: [
+        { zh: '结算中心', en: 'Billing Core', v: 1024.30 },
+        { zh: '开放平台', en: 'Open Platform', v: 798.20 },
+        { zh: '移动客户端', en: 'Mobile Client', v: 512.40 },
+        { zh: '内部工具', en: 'Internal Tools', v: 360.10 },
+        { zh: '其他', en: 'Other', v: 152.60 }
+      ]},
+      { key: 'squad', zh: '小队', en: 'Squad', items: [
+        { zh: '平台小队', en: 'Platform Squad', v: 1286.40 },
+        { zh: '增长小队', en: 'Growth Squad', v: 806.20 },
+        { zh: '体验小队', en: 'Experience Squad', v: 462.30 },
+        { zh: '数据小队', en: 'Data Squad', v: 192.70 },
+        { zh: '其他', en: 'Other', v: 100.00 }
+      ]},
+      { key: 'runtime', zh: '运行时', en: 'Runtime', items: [
+        { zh: '构建机 A', en: 'Build Host A', v: 1140.50 },
+        { zh: '本地开发机', en: 'Local Dev Machine', v: 860.30 },
+        { zh: '云端集群', en: 'Cloud Cluster', v: 542.80 },
+        { zh: '测试机', en: 'Test Host', v: 184.00 },
+        { zh: '其他', en: 'Other', v: 120.00 }
+      ]}
+    ];
+
+    var PERMS = [
+      { zh: '查看成本与用量', en: 'View cost & usage', admin: true, operator: true },
+      { zh: '查看运行健康与客户端版本', en: 'View runtime health & client versions', admin: true, operator: true },
+      { zh: '导出审计日志', en: 'Export audit log', admin: true, operator: false },
+      { zh: '修改模型价目与别名', en: 'Edit pricing & aliases', admin: true, operator: false },
+      { zh: '管理访问名单与会话', en: 'Manage access list & sessions', admin: true, operator: false },
+      { zh: '写入 Multica 数据', en: 'Write Multica data', admin: false, operator: false, locked: true }
+    ];
+
+    var GUARD = {
+      zh: {
+        idle: '只读边界生效中：没有可用的写入通道。',
+        denied: '已拒绝：控制面只使用只读账号和只读事务，不提供向 Multica 写入的接口。'
+      },
+      en: {
+        idle: 'Read-only boundary active: no write path is available.',
+        denied: 'Blocked: the console only uses a read-only account and read-only transactions. There is no write path to Multica.'
+      }
+    };
+
+    var QUICKSTART = {
+      docker: {
+        zh: 'cp .env.example .env.local\ndocker compose up -d --build\n# 打开 http://localhost:8091',
+        en: 'cp .env.example .env.local\ndocker compose up -d --build\n# Open http://localhost:8091'
+      },
+      local: {
+        zh: 'cp .env.example .env.local\nmake doctor   # 检查工具链与端口\nmake demo     # 演示模式\n# 连接真实 Multica：配置 MULTICA_READ_DATABASE_URL 后运行 make run',
+        en: 'cp .env.example .env.local\nmake doctor   # check toolchain and ports\nmake demo     # demo mode\n# Real database: configure MULTICA_READ_DATABASE_URL, then run make run'
+      }
+    };
+
+    function fmtUSD(v) {
+      return '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function renderPreview() {
+      var p = PREVIEWS[state.preview][state.lang === 'en' ? 'en' : 'zh'];
+      var img = $('#previewImg');
+      if (img.getAttribute('src') !== p.src) img.setAttribute('src', p.src);
+      img.alt = p.alt;
+      $('#previewDesc').textContent = p.desc;
+      $all('.wtab').forEach(function (btn) {
+        var on = btn.getAttribute('data-preview') === state.preview;
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      $('#previewPanel').setAttribute('aria-labelledby', state.preview === 'overview' ? 'tab-overview' : 'tab-ops');
+    }
+
+    function renderLightbox() {
+      if (!state.lightboxOpen) return;
+      var p = PREVIEWS[state.preview][state.lang === 'en' ? 'en' : 'zh'];
+      $('#lbImg').setAttribute('src', p.src);
+      $('#lbImg').alt = p.alt;
+      $('#lbCaption').textContent = p.desc + ' · ' + (state.lang === 'en' ? 'Demo mode screenshot' : '演示模式截图');
+    }
+
+    function openLightbox() {
+      state.lightboxOpen = true;
+      $('#lightbox').hidden = false;
+      document.body.classList.add('no-scroll');
+      renderLightbox();
+      $('#lbClose').focus();
+    }
+
+    function closeLightbox() {
+      state.lightboxOpen = false;
+      $('#lightbox').hidden = true;
+      document.body.classList.remove('no-scroll');
+      $('#openLightbox').focus();
+    }
+
+    function stepPreview(dir) {
+      var idx = PREVIEW_ORDER.indexOf(state.preview);
+      idx = (idx + dir + PREVIEW_ORDER.length) % PREVIEW_ORDER.length;
+      state.preview = PREVIEW_ORDER[idx];
+      renderPreview();
+      if (state.lightboxOpen) renderLightbox();
+    }
+
+    function buildDimTabs() {
+      var box = $('#dimTabs');
+      box.innerHTML = '';
+      DIMENSIONS.forEach(function (d) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'dim-btn';
+        btn.setAttribute('role', 'tab');
+        btn.setAttribute('data-dim', d.key);
+        btn.addEventListener('click', function () {
+          state.dim = d.key;
+          renderDim();
+        });
+        box.appendChild(btn);
+      });
+    }
+
+    function renderDim() {
+      var en = state.lang === 'en';
+      var current = DIMENSIONS[0];
+      $all('.dim-btn').forEach(function (btn) {
+        var d = DIMENSIONS.filter(function (x) { return x.key === btn.getAttribute('data-dim'); })[0];
+        if (!d) return;
+        var on = d.key === state.dim;
+        btn.textContent = en ? d.en : d.zh;
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-selected', on ? 'true' : 'false');
+        if (on) current = d;
+      });
+      var total = current.items.reduce(function (acc, it) { return acc + it.v; }, 0);
+      var max = Math.max.apply(null, current.items.map(function (it) { return it.v; }));
+      $('#sbTotal').textContent = fmtUSD(total);
+      var bars = $('#dimBars');
+      bars.innerHTML = '';
+      current.items.forEach(function (it, idx) {
+        var row = document.createElement('div');
+        row.className = 'bar-row';
+        var top = document.createElement('div');
+        top.className = 'bar-top';
+        var name = document.createElement('span');
+        name.className = 'bar-name';
+        name.textContent = en ? it.en : it.zh;
+        var val = document.createElement('span');
+        val.className = 'bar-val';
+        val.textContent = fmtUSD(it.v) + ' · ' + (it.v / total * 100).toFixed(1) + '%';
+        top.appendChild(name);
+        top.appendChild(val);
+        var track = document.createElement('div');
+        track.className = 'bar-track';
+        var fill = document.createElement('div');
+        fill.className = 'bar-fill c' + (idx + 1);
+        track.appendChild(fill);
+        row.appendChild(top);
+        row.appendChild(track);
+        bars.appendChild(row);
+        var pct = Math.max(4, Math.round(it.v / max * 1000) / 10);
+        if (REDUCED) {
+          fill.style.width = pct + '%';
+        } else {
+          requestAnimationFrame(function () { fill.style.width = pct + '%'; });
+        }
+      });
+    }
+
+    function renderRole() {
+      var en = state.lang === 'en';
+      $all('.role-btn').forEach(function (btn) {
+        var on = btn.getAttribute('data-role') === state.role;
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      var list = $('#permList');
+      list.innerHTML = '';
+      PERMS.forEach(function (p) {
+        var allowed = state.role === 'admin' ? p.admin : p.operator;
+        var li = document.createElement('li');
+        li.className = allowed ? 'allowed' : (p.locked ? 'locked denied' : 'denied');
+        var icon = document.createElement('span');
+        icon.className = 'perm-icon';
+        icon.setAttribute('aria-hidden', 'true');
+        icon.textContent = allowed ? '✓' : '×';
+        var text = document.createElement('span');
+        text.textContent = en ? p.en : p.zh;
+        li.appendChild(icon);
+        li.appendChild(text);
+        if (p.locked) {
+          var tag = document.createElement('span');
+          tag.className = 'lock-tag';
+          tag.textContent = en ? 'Locked' : '始终禁止';
+          li.appendChild(tag);
+        }
+        list.appendChild(li);
+      });
+    }
+
+    function renderGuard() {
+      var g = GUARD[state.lang === 'en' ? 'en' : 'zh'];
+      var el = $('#guardResult');
+      el.textContent = state.guardTried ? g.denied : g.idle;
+      el.className = 'guard-result ' + (state.guardTried ? 'denied' : 'idle');
+    }
+
+    function renderQuickstart() {
+      var en = state.lang === 'en';
+      var q = QUICKSTART[state.qs][en ? 'en' : 'zh'];
+      $('#qsCode').textContent = q;
+      $all('.qs-tab').forEach(function (btn) {
+        var on = btn.getAttribute('data-qs') === state.qs;
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      var btn = $('#copyBtn');
+      btn.classList.toggle('done', state.copyState === 'done');
+      btn.classList.toggle('fail', state.copyState === 'fail');
+      var label = state.copyState === 'done' ? (en ? 'Copied' : '已复制') : (state.copyState === 'fail' ? (en ? 'Select & copy' : '请手动复制') : (en ? 'Copy' : '复制'));
+      $('#copyLabel').textContent = label;
+      btn.setAttribute('aria-label', en ? 'Copy command' : '复制命令');
+    }
+
+    var copyTimer = null;
+    function copyQuickstart() {
+      var text = $('#qsCode').textContent || '';
+      function done(ok) {
+        state.copyState = ok ? 'done' : 'fail';
+        renderQuickstart();
+        if (copyTimer) clearTimeout(copyTimer);
+        copyTimer = setTimeout(function () {
+          state.copyState = 'idle';
+          renderQuickstart();
+        }, 1800);
+      }
+      var settled = false;
+      var finish = function (ok) {
+        if (settled) return;
+        settled = true;
+        done(ok);
+      };
+      var timer = setTimeout(function () {
+        if (!settled) fallbackCopy(text, finish);
+      }, 700);
+      if (navigator.clipboard && window.isSecureContext) {
+        try {
+          navigator.clipboard.writeText(text).then(function () {
+            clearTimeout(timer);
+            finish(true);
+          }, function () {
+            clearTimeout(timer);
+            fallbackCopy(text, finish);
+          });
+        } catch (e) {
+          clearTimeout(timer);
+          fallbackCopy(text, finish);
+        }
+      } else {
+        clearTimeout(timer);
+        fallbackCopy(text, finish);
+      }
+    }
+    function fallbackCopy(text, cb) {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      cb(ok);
+    }
+
+    function setLang(lang) {
+      state.lang = lang === 'en' ? 'en' : 'zh';
+      var en = state.lang === 'en';
+      docEl.lang = en ? 'en' : 'zh-CN';
+      $all('[data-en]').forEach(function (el) {
+        el.textContent = en ? el.getAttribute('data-en') : el.getAttribute('data-zh');
+      });
+      $all('[data-en-html]').forEach(function (el) {
+        el.innerHTML = en ? el.getAttribute('data-en-html') : el.getAttribute('data-zh-html');
+      });
+      var meta = META[state.lang];
+      document.title = meta.title;
+      var md = $('meta[name="description"]');
+      if (md) md.setAttribute('content', meta.desc);
+      var lt = $('#langToggle');
+      lt.textContent = en ? '中文' : 'EN';
+      lt.setAttribute('aria-label', en ? '切换到中文' : 'Switch to English');
+      renderPreview();
+      renderDim();
+      renderRole();
+      renderGuard();
+      renderQuickstart();
+      if (state.lightboxOpen) renderLightbox();
+      try { localStorage.setItem('mcp-lang', state.lang); } catch (e) {}
+    }
+
+    // Events
+    $('#langToggle').addEventListener('click', function () {
+      setLang(state.lang === 'zh' ? 'en' : 'zh');
+    });
+    $all('.wtab').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.preview = btn.getAttribute('data-preview');
+        renderPreview();
+      });
+    });
+    $('.window-tabs').addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      stepPreview(e.key === 'ArrowRight' ? 1 : -1);
+      var active = $('.wtab[data-preview="' + state.preview + '"]');
+      if (active) active.focus();
+    });
+    $('#previewPanel').addEventListener('click', openLightbox);
+    $('#openLightbox').addEventListener('click', openLightbox);
+    $('#lbClose').addEventListener('click', closeLightbox);
+    $('#lbPrev').addEventListener('click', function () { stepPreview(-1); });
+    $('#lbNext').addEventListener('click', function () { stepPreview(1); });
+    $all('[data-close]').forEach(function (el) { el.addEventListener('click', closeLightbox); });
+    document.addEventListener('keydown', function (e) {
+      if (!state.lightboxOpen) return;
+      if (e.key === 'Escape') { e.preventDefault(); closeLightbox(); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); stepPreview(-1); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); stepPreview(1); }
+    });
+    $('#dimTabs').addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      var idx = DIMENSIONS.map(function (d) { return d.key; }).indexOf(state.dim);
+      idx = (idx + (e.key === 'ArrowRight' ? 1 : -1) + DIMENSIONS.length) % DIMENSIONS.length;
+      state.dim = DIMENSIONS[idx].key;
+      renderDim();
+      var active = $('.dim-btn[data-dim="' + state.dim + '"]');
+      if (active) active.focus();
+    });
+    $all('.role-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.role = btn.getAttribute('data-role');
+        renderRole();
+      });
+    });
+    $('#writeAttempt').addEventListener('click', function () {
+      state.guardTried = true;
+      renderGuard();
+      var btn = this;
+      btn.classList.remove('shake');
+      void btn.offsetWidth;
+      if (!REDUCED) btn.classList.add('shake');
+    });
+    $all('.qs-tab').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.qs = btn.getAttribute('data-qs');
+        state.copyState = 'idle';
+        renderQuickstart();
+      });
+    });
+    $('#copyBtn').addEventListener('click', copyQuickstart);
+
+    // Scroll reveal
+    var revealEls = $all('.reveal');
+    if (!('IntersectionObserver' in window) || REDUCED) {
+      revealEls.forEach(function (el) { el.classList.add('in'); });
+    } else {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('in');
+            io.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.08, rootMargin: '0px 0px -40px 0px' });
+      revealEls.forEach(function (el) { io.observe(el); });
+    }
+
+    buildDimTabs();
+    var savedLang = 'zh';
+    try {
+      if (localStorage.getItem('mcp-lang') === 'en') savedLang = 'en';
+    } catch (e) {}
+    setLang(savedLang);
+  })();
+  </script>
 </body>
 </html>
