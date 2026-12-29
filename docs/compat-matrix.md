@@ -9,7 +9,7 @@
 | 已验证提交 | `6fa2e2ea96c5`（2026-12-28） |
 | 迁移版本 | `1062_browser_push_expires_idx` |
 | public 表数量 | 202 |
-| 验证方式 | 纯净上游库迁移（pgvector 镜像，按上游迁移器门控跳过 pg_bigm 可选迁移）、只读兼容探针 |
+| 验证方式 | 官方 v0.18.0 migrate 纯净库迁移（pgvector 镜像）、只读兼容探针、本地官方 backend 真实数据联调 |
 
 ## 只读查询覆盖
 
@@ -46,4 +46,5 @@
 - 控制面只读访问 Multica，不调用写接口，不保存上游管理员令牌。
 - 兼容探针默认在空库上校验 schema 与 SQL；数据语义相关的验证需在真实库完成。
 - 上游 schema 发生变更时，只读查询可能失效，升级前必须重新运行兼容探针。
-- v0.18.0 基线在纯净空库上通过只读兼容探针（`TestUpstreamCompat` 15 项、`TestUpstreamCompatDetails` 5 项）；真实数据联调尚未复测。
+- v0.18.0 基线在纯净空库上通过只读兼容探针（`TestUpstreamCompat` 15 项、`TestUpstreamCompatDetails` 5 项）。
+- 已在本地官方 v0.18.0 backend + PostgreSQL 实例完成真实数据联调：账号、工作区、项目、任务与智能体经官方 API 创建（智能体绑定测试运行时），并补充任务运行、用量与客户端测试记录；控制面以只读账号读取并正确归因成本。
