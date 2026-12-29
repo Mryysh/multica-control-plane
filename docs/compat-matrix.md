@@ -46,4 +46,4 @@
 - 控制面只读访问 Multica，不调用写接口，不保存上游管理员令牌。
 - 兼容探针默认在空库上校验 schema 与 SQL；数据语义相关的验证需在真实库完成。
 - 上游 schema 发生变更时，只读查询可能失效，升级前必须重新运行兼容探针。
-- v0.18.0 基线在纯净空库上通过只读兼容探针（`TestUpstreamCompat` 15 项）；真实数据联调尚未复测。
+- v0.18.0 基线在纯净空库上通过只读兼容探针（`TestUpstreamCompat` 15 项、`TestUpstreamCompatDetails` 5 项）；真实数据联调尚未复测。
