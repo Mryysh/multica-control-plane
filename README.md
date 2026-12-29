@@ -2,9 +2,9 @@
 
 简体中文 | [English](README.en.md) | [项目主页](https://mryysh.github.io/multica-control-plane/)
 
-面向自托管 Multica 的只读治理控制台（非官方社区项目），提供跨工作区用量与成本、运行与客户端观测、访问名单、模型价目和审计能力。
+面向自托管 Multica 的只读治理控制台，提供跨工作区用量与成本、运行与客户端观测、访问名单、模型价目和审计能力。
 
-> 本项目与 Index Labs / Multica 官方无关联，不使用 Multica 图形标识；Multica 为其权利人的商标。
+> 本项目为独立社区项目，与 Index Labs / Multica 官方无关联，不使用 Multica 图形标识；Multica 为其权利人的商标。
 
 ## 界面截图
 

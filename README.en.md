@@ -2,9 +2,9 @@
 
 English | [简体中文](README.md) | [Project page](https://mryysh.github.io/multica-control-plane/)
 
-A read-only governance console for self-hosted Multica (unofficial community project). It provides cross-workspace usage and cost visibility, run and client monitoring, access control, model pricing, and audit logging.
+A read-only governance console for self-hosted Multica. It provides cross-workspace usage and cost visibility, run and client monitoring, access control, model pricing, and audit logging.
 
-> This project is independent of Index Labs and the Multica project. It does not use the Multica logo; Multica is a trademark of its respective owner.
+> This is an independent community project, not affiliated with Index Labs or the Multica project. It does not use the Multica logo; Multica is a trademark of its respective owner.
 
 ## Screenshots
 
