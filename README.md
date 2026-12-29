@@ -17,7 +17,7 @@
 ## 功能
 
 - 跨工作区观测：总览、统计（用量 / 错误）、运行记录、工作区、项目、成员、智能体、运行时、客户端
-- 成本归因：按成员、智能体、工作区、模型、供应商、项目、小队、运行时 8 个维度；支持模型价目、别名与不计价清单
+- 成本归因：按成员、智能体、工作区、模型、供应商、项目、小队、运行时 8 个维度；支持模型价目、别名、不计价清单与 JSON 批量导入（附 OpenRouter 价目快照脚本）
 - 治理与审计：本地管理员、访问令牌、OIDC、访问名单、管理员 / 只读运营角色、统一审计日志
 - 运行监控：实例健康、队列压力、数据新鲜度、跨维度核对
 - 交付形态：单个 Go 二进制（内嵌 React 前端）与独立控制面 Postgres；对 Multica 库只读
@@ -81,6 +81,39 @@ make ci            # gofmt / go vet / go test + 前端 lint / typecheck / test /
 | `DB_READONLY_SESSION` | 默认 `true`，对 Multica 库启用只读事务 |
 | `LOG_LEVEL` / `LOG_FORMAT` | 日志级别与格式（`text` / `json`） |
 
+## 模型价目与导入
+
+控制面优先使用内置的 Multica 官方价；仅当官方未收录某个模型时，才使用控制面库中的 `model_price` / `model_price_alias` 兜底。可在「模型价目」页面手动新增或编辑、绑定模型别名、把无需计价的用量名标记为不计价，或批量导入 JSON 快照。
+
+导入文件支持 `{"prices":[...]}`（也接受直接数组），单价单位为 **USD / 百万 Token**；`key`、`input`、`output` 必填，`cache_read`、`cache_write` 可省略，`is_free` 可选：
+
+```json
+{
+  "prices": [
+    {
+      "key": "openai/gpt-5",
+      "input": 1.25,
+      "output": 10,
+      "cache_read": 0.125,
+      "cache_write": 0,
+      "source": "openrouter"
+    }
+  ]
+}
+```
+
+- 导入按 `key` 覆盖已有行，未提及的行保持不变；已确认免费的模型在导入单价仍全为 0 时保留免费标记；不合法条目会被跳过并在页面列出原因（`key_invalid` / `value_invalid` / `free_not_zero`）。
+- 导入前页面会预览将新增与覆盖的条数；导入与手工修改均写入审计日志，且仅管理员可操作。
+- 仓库自带 OpenRouter 价目脚本，可生成与导入格式一致的快照：
+
+```bash
+go run ./scripts/gen-openrouter-prices -o prices.json
+# 只导出指定 vendor
+go run ./scripts/gen-openrouter-prices -vendors openai,anthropic,google -o prices.json
+```
+
+然后在「模型价目」页面点击「导入价目」选择 `prices.json`。脚本按 OpenRouter 的 `/api/v1/models` 价格生成 `source: "openrouter"` 的快照（`vendor/model` 键），只对内置官方价未收录的模型生效。
+
 ## 权限与登录
 
 - 角色：管理员（治理配置读写）与只读运营（只读访问）
@@ -125,6 +158,7 @@ frontend/src/styles/tokens.css  设计 token
 deploy/compose.dev.yaml  开发环境数据库
 compose.yaml         一体化部署
 docs/                架构、设计规范与兼容矩阵
+scripts/             辅助脚本（含 gen-openrouter-prices）
 ```
 
 ## 安全

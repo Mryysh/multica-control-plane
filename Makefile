@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
 DOCKER_COMPOSE := docker compose -f deploy/compose.dev.yaml -p multica-control-plane
-GO_PKGS := ./cmd/... ./internal/...
+GO_PKGS := ./cmd/... ./internal/... ./scripts/...
 COMPAT_DSN ?= postgres://multica:multica@127.0.0.1:5435/multica?sslmode=disable
 
 .PHONY: help doctor demo run control-db compat-db web web-assets build test ci docker compat fmt
@@ -14,7 +14,7 @@ doctor: ## 检查 WSL 工具链与端口
 	@bash ./scripts/doctor.sh
 
 fmt: ## 格式化 Go 代码
-	@gofmt -w cmd internal
+	@gofmt -w cmd internal scripts
 
 control-db: ## 启动控制面库（127.0.0.1:5434）
 	@$(DOCKER_COMPOSE) up -d control-db
@@ -29,7 +29,7 @@ test: ## Go 单元测试
 	@go test $(GO_PKGS)
 
 ci: ## 提交 / PR 门禁：gofmt、go vet/test、前端 lint/typecheck/test/i18n
-	@test -z "$$(gofmt -l cmd internal 2>/dev/null)" || (echo "gofmt required: run make fmt" && exit 1)
+	@test -z "$$(gofmt -l cmd internal scripts 2>/dev/null)" || (echo "gofmt required: run make fmt" && exit 1)
 	@go vet $(GO_PKGS)
 	@go test $(GO_PKGS)
 	@if [ -f frontend/package.json ]; then ./scripts/with-node.sh sh -c 'cd frontend && ([ -d node_modules ] || npm ci) && npm run lint && npm run typecheck && npm test && npm run i18n:check'; fi
