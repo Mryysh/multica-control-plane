@@ -1,6 +1,6 @@
 # Multica Control Plane
 
-English | [简体中文](README.md)
+English | [简体中文](README.md) | [Project page](https://mryysh.github.io/multica-control-plane/)
 
 A read-only governance console for self-hosted Multica (unofficial community project). It provides cross-workspace usage and cost visibility, run and client monitoring, access control, model pricing, and audit logging.
 
