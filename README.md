@@ -91,7 +91,7 @@ make ci            # gofmt / go vet / go test + 前端 lint / typecheck / test /
 
 ## 兼容性
 
-已验证基线：`multica-ai/multica` `main` @ `e9faee601dfc`（2026-12-24，迁移 `1045_wakeup_change_actor`，public 表 200 张）。控制面通过只读查询读取 Multica Postgres schema；升级上游前运行 `make compat`。详细说明见 [docs/compat-matrix.md](docs/compat-matrix.md)。
+已验证基线：`multica-ai/multica` `v0.18.0` @ `6fa2e2ea96c5`（2026-12-28，迁移 `1062_browser_push_expires_idx`，public 表 202 张）。控制面通过只读查询读取 Multica Postgres schema；升级上游前运行 `make compat`。详细说明见 [docs/compat-matrix.md](docs/compat-matrix.md)。
 
 ## 开发命令
 

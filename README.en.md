@@ -91,7 +91,7 @@ make ci            # gofmt / go vet / go test + frontend lint / typecheck / test
 
 ## Compatibility
 
-Verified baseline: `multica-ai/multica` `main` @ `e9faee601dfc` (2026-12-24, migration `1045_wakeup_change_actor`, 200 public tables). The console reads the Multica Postgres schema through read-only queries; run `make compat` before upgrading upstream. See [docs/compat-matrix.md](docs/compat-matrix.md).
+Verified baseline: `multica-ai/multica` `v0.18.0` @ `6fa2e2ea96c5` (2026-12-28, migration `1062_browser_push_expires_idx`, 202 public tables). The console reads the Multica Postgres schema through read-only queries; run `make compat` before upgrading upstream. See [docs/compat-matrix.md](docs/compat-matrix.md).
 
 ## Development commands
 
