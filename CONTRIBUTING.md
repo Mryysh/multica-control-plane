@@ -47,6 +47,7 @@ Frontend commands use `./scripts/with-node.sh` to load the Node version from `.n
 - Do not use Multica logo assets or imply official affiliation.
 - Commit messages follow Conventional Commits.
 - Do not commit secrets, real customer data, internal URLs, or internal identifiers in code, tests, fixtures, screenshots, or issues.
+- Keep `docs/` limited to user- and contributor-facing material (architecture, design rules, compatibility matrix, screenshots, project page). Do not commit ADRs, meeting notes, scratch drafts, or other internal planning documents.
 
 ## Releases
 
