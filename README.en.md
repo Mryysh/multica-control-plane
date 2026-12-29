@@ -17,7 +17,7 @@ Demo mode (`DEMO_MODE=1`):
 ## Features
 
 - Cross-workspace visibility: overview, usage and errors, runs, workspaces, projects, members, agents, runtimes, clients
-- Cost attribution across 8 dimensions (member, agent, workspace, model, provider, project, squad, runtime) with model prices, aliases, and a not-priced list
+- Cost attribution across 8 dimensions (member, agent, workspace, model, provider, project, squad, runtime) with model prices, aliases, a not-priced list, and JSON batch import (includes an OpenRouter price-snapshot script)
 - Governance and audit: local admins, access tokens, OIDC, access list, admin / read-only operator roles, unified audit log
 - Operations: service health, task queue, data freshness, cross-dimension reconciliation
 - Delivery: single Go binary with embedded React UI and a separate control-plane Postgres; read-only access to Multica
@@ -81,6 +81,39 @@ make ci            # gofmt / go vet / go test + frontend lint / typecheck / test
 | `DB_READONLY_SESSION` | Default `true`; enforces a read-only transaction on the Multica store |
 | `LOG_LEVEL` / `LOG_FORMAT` | Logging level and format (`text` / `json`) |
 
+## Model pricing and import
+
+The console uses Multica's built-in official pricing first; the `model_price` / `model_price_alias` tables in the control database are only a fallback for models the official catalogue does not cover. On the Model pricing page you can add or edit prices, bind aliases, mark usage keys as not priced, or import a JSON snapshot.
+
+The import file accepts `{"prices":[...]}` (a bare array is also accepted). Prices are in **USD per 1M tokens**; `key`, `input`, and `output` are required, `cache_read` and `cache_write` default to 0, and `is_free` is optional:
+
+```json
+{
+  "prices": [
+    {
+      "key": "openai/gpt-5",
+      "input": 1.25,
+      "output": 10,
+      "cache_read": 0.125,
+      "cache_write": 0,
+      "source": "openrouter"
+    }
+  ]
+}
+```
+
+- Import overwrites existing rows by `key` and leaves unmentioned rows untouched. A model previously confirmed free keeps its free flag when imported prices are still all zero. Invalid rows are skipped and listed with a reason (`key_invalid` / `value_invalid` / `free_not_zero`).
+- Before importing, the page previews how many rows will be added and updated. Imports and manual edits are written to the audit log and require an admin.
+- The repository includes an OpenRouter price script that writes a snapshot in the same format:
+
+```bash
+go run ./scripts/gen-openrouter-prices -o prices.json
+# restrict to specific vendors
+go run ./scripts/gen-openrouter-prices -vendors openai,anthropic,google -o prices.json
+```
+
+Then open "Import prices" on the Model pricing page and select `prices.json`. The script converts OpenRouter's `/api/v1/models` prices into `vendor/model` keys with `source: "openrouter"`; they apply only to models not covered by the built-in official pricing.
+
 ## Access and sessions
 
 - Roles: admin (governance writes) and read-only operator
@@ -125,6 +158,7 @@ frontend/src/styles/tokens.css  design tokens
 deploy/compose.dev.yaml  development databases
 compose.yaml         all-in-one deployment
 docs/                architecture, design rules, compatibility matrix
+scripts/             helper scripts (including gen-openrouter-prices)
 ```
 
 ## Security
