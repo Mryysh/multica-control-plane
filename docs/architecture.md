@@ -47,8 +47,3 @@
 
 - `make ci`：gofmt、`go vet`、`go test`、ESLint、`tsc --noEmit`、Vitest、i18n check。
 - `make compat`：针对 `MULTICA_COMPAT_DSN` 运行只读兼容探针。
-
-## 决策记录
-
-- [ADR 0001：首版范围与非目标](adr/0001-v01-scope.md)
-- [ADR 0002：只读控制面边界](adr/0002-readonly-control-plane.md)

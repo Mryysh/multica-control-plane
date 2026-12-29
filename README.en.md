@@ -124,7 +124,7 @@ frontend/            React + Vite + TypeScript + Tailwind CSS 4
 frontend/src/styles/tokens.css  design tokens
 deploy/compose.dev.yaml  development databases
 compose.yaml         all-in-one deployment
-docs/                architecture, design rules, compatibility matrix, ADRs
+docs/                architecture, design rules, compatibility matrix
 ```
 
 ## Security

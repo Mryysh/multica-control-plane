@@ -124,7 +124,7 @@ frontend/            React + Vite + TypeScript + Tailwind CSS 4
 frontend/src/styles/tokens.css  设计 token
 deploy/compose.dev.yaml  开发环境数据库
 compose.yaml         一体化部署
-docs/                架构、设计规范、兼容矩阵与 ADR
+docs/                架构、设计规范与兼容矩阵
 ```
 
 ## 安全
