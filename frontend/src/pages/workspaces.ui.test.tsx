@@ -38,10 +38,10 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("工作区行跳转", () => {
-  it("点击行跳到统计页并切到按工作区分类", () => {
+  it("点击行进入该工作区作用域的统计页", () => {
     const onNavigate = vi.fn();
     render(<WorkspacesPage days={30} reload={0} noCache={false} query="" onQuery={() => {}} onNavigate={onNavigate} />);
     fireEvent.click(screen.getByText("工作区甲"));
-    expect(onNavigate).toHaveBeenCalledWith("stats", "工作区甲", "usage", { dim: "workspace" });
+    expect(onNavigate).toHaveBeenCalledWith("stats", "", "usage", { workspace_id: "ws-1" });
   });
 });

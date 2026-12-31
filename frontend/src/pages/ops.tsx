@@ -24,6 +24,7 @@ import { DisclosureSummary, StatusPill } from "../components/blocks";
 import { Button } from "../components/button";
 import { Card, Kpi, KpiStrip, LoadingBar, Skeleton, ErrorState } from "../components/ui";
 import { CHART_AXIS, CHART_BAR_RADIUS, CHART_GRID, CHART_TOOLTIP, axisTicks } from "../components/chart-style";
+import { ChartLegend, ChartWindow } from "../components/chart-legend";
 
 const STATUS_LABEL: Record<string, string> = { ok: t("正常"), warn: t("关注"), bad: t("异常"), unknown: t("未知") };
 
@@ -71,8 +72,8 @@ export function OpsPage({
     // 失败运行只用于补充；它取不到也不该把整页换成错误。
     const ops = await getJSON<OpsView>("/api/ops", { signal });
     const [errors, monitor] = await Promise.all([
-      // 失败卡片看近 7 天：只取 1 天时走势只剩一根柱，看不出是否一直干净。
-      getJSON<ErrorReport>("/api/errors", { days: 7, signal }).catch(() => null),
+      // 失败卡片跟随页头时间范围，避免同一页同时出现「页头 N 天」和「固定近 7 天」两套窗口。
+      getJSON<ErrorReport>("/api/errors", { days, signal }).catch(() => null),
       getJSON<RunMonitor>("/api/monitor", { days, signal }).catch(() => null),
     ]);
     return { ops, errors, monitor };
@@ -91,7 +92,7 @@ export function OpsPage({
         <Queue ops={ops} />
       </div>
       <RunMonitorCard report={monitor} />
-      <Failures report={errors} onNavigate={onNavigate} />
+      <Failures report={errors} days={days} onNavigate={onNavigate} />
       <Freshness items={ops.freshness.items} status={ops.freshness.status} consistency={ops.consistency} crossDimension={ops.cross_dimension} />
     </div>
   );
@@ -138,11 +139,7 @@ function RunMonitorKpis({ report }: { report: RunMonitor | null }) {
 
 // 运行监控：近 N 天运行量与失败柱（KPI 已提升为页面级 KpiStrip）。
 function RunMonitorCard({ report }: { report: RunMonitor | null }) {
-  const extra = (
-    <span className="text-caption text-muted-foreground">
-      {report ? t("近 {days} 天", { days: report.active_window_days }) : ""}
-    </span>
-  );
+  const extra = <ChartWindow>{report ? t("近 {days} 天", { days: report.active_window_days }) : ""}</ChartWindow>;
   if (!report) {
     return (
       <Card title={<Heading>{t("运行概况")}</Heading>} extra={extra}>
@@ -190,16 +187,12 @@ function RunMonitorCard({ report }: { report: RunMonitor | null }) {
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-3 text-caption text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-sm" style={{ background: "var(--chart-1)" }} />
-          {t("完成")}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-sm" style={{ background: "var(--chart-fail)" }} />
-          {t("失败")}
-        </span>
-      </div>
+      <ChartLegend
+        items={[
+          { key: "completed", label: t("完成"), color: "var(--chart-1)" },
+          { key: "failed", label: t("失败"), color: "var(--chart-fail)" },
+        ]}
+      />
     </Card>
   );
 }
@@ -315,15 +308,15 @@ function Queue({ ops }: { ops: OpsView }) {
   );
 }
 
-function Failures({ report, onNavigate }: { report: ErrorReport | null; onNavigate: (page: Page, q?: string, tab?: StatsTab) => void }) {
+function Failures({ report, days, onNavigate }: { report: ErrorReport | null; days: number; onNavigate: (page: Page, q?: string, tab?: StatsTab) => void }) {
   const extra = (
     <Button variant="primary" size="md" onClick={() => onNavigate("stats", undefined, "errors")}>
-      {t("查看错误页")}
+      {t("查看错误")}
     </Button>
   );
   if (!report) {
     return (
-      <Card title={<Heading>{t("失败运行（近 7 天）")}</Heading>} extra={extra}>
+      <Card title={<Heading>{t("失败运行 · 近 {days} 天", { days })}</Heading>} extra={extra}>
         <p className="py-6 text-center text-caption text-muted-foreground">{t("暂时无法读取失败运行数据，请稍后重试。")}</p>
       </Card>
     );
@@ -338,7 +331,7 @@ function Failures({ report, onNavigate }: { report: ErrorReport | null; onNaviga
   // 而且与下面的空态块语义重复。
   const hasFailure = totals.failed > 0;
   return (
-    <Card title={<Heading>{t("失败运行（近 7 天）")}</Heading>} extra={extra}>
+    <Card title={<Heading>{t("失败运行 · 近 {days} 天", { days })}</Heading>} extra={extra}>
       <div className="flex min-h-0 flex-col">
       <KpiStrip cols={3} exact flush>
         <Kpi label={t("失败")} value={fmtNum(totals.failed)} hint={t("完成 + 失败共 {n} 次", { n: fmtNum(totals.total) })} />
@@ -371,8 +364,8 @@ function Failures({ report, onNavigate }: { report: ErrorReport | null; onNaviga
       {!hasFailure ? (
         <p className="mt-3 text-caption text-muted-foreground">
           {totals.total > 0
-            ? t("近 7 天没有失败的运行，{n} 次运行全部完成。", { n: fmtNum(totals.total) })
-            : t("近 7 天没有失败的运行。")}
+            ? t("近 {days} 天没有失败的运行，{n} 次运行全部完成。", { days, n: fmtNum(totals.total) })
+            : t("近 {days} 天没有失败的运行。", { days })}
         </p>
       ) : null}
       {/* 走势始终画：零失败时画每日运行数（有真实数据，不是空坐标系），

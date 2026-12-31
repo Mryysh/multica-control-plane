@@ -1,4 +1,5 @@
 import { axisTicks } from "./chart-style";
+import { ChartLegend } from "./chart-legend";
 import { useEffect, useState } from "react";
 import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { getJSON } from "../lib/api";
@@ -177,20 +178,6 @@ function Trend({ rows, empty }: { rows: { label: string; created: number; done: 
   const points = rows.map((r) => ({ ...r, total: (r.created || 0) + (r.done || 0) }));
   return (
     <div>
-      <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1.5 text-caption text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 shrink-0 rounded-sm bg-chart-4" aria-hidden="true" />
-          {t("新建")}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 shrink-0 rounded-sm bg-chart-1" aria-hidden="true" />
-          {t("已完成")}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-0.5 w-3 shrink-0 bg-chart-2" aria-hidden="true" />
-          {t("合计")}
-        </span>
-      </div>
       <div className="h-44">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={points} barCategoryGap="28%" margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
@@ -218,6 +205,13 @@ function Trend({ rows, empty }: { rows: { label: string; created: number; done: 
           </ComposedChart>
         </ResponsiveContainer>
       </div>
+      <ChartLegend
+        items={[
+          { key: "created", label: t("新建"), color: "var(--chart-4)" },
+          { key: "done", label: t("已完成"), color: "var(--chart-1)" },
+          { key: "total", label: t("合计"), color: "var(--chart-2)" },
+        ]}
+      />
     </div>
   );
 }

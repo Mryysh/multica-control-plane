@@ -82,29 +82,25 @@ function renderPage() {
 }
 
 describe("总览页母版结构", () => {
-  it("按母版排布：需要关注 → 单条 KPI 带 → 两卡分析区 → 排行榜主表卡", () => {
+  it("按母版排布：需要关注 → 单条 KPI 带 → 两卡分析区；排行榜不在总览重复", () => {
     const { container } = renderPage();
     const html = container.innerHTML;
     const iAlert = html.indexOf("需要关注");
-    const iKpi = html.indexOf("费用 · 近 30 天");
+    const iKpi = html.indexOf("费用 · 30天");
     const iProgress = html.indexOf("任务进度");
     const iRuntime = html.indexOf("查看运行时");
-    const iRank = html.indexOf("排行榜");
     expect(iAlert).toBeGreaterThanOrEqual(0);
     expect(iKpi).toBeGreaterThan(iAlert);
     expect(iProgress).toBeGreaterThan(iKpi);
     expect(iRuntime).toBeGreaterThan(iProgress);
-    expect(iRank).toBeGreaterThan(iRuntime);
-    // 页面级 KPI 带只有一条（StatsKpis 五格）；资源数量与运行时概览不再各占 KpiStrip。
+    // 总览不再重复 8 维排行榜；分类明细只在统计页出现。
+    expect(html).not.toContain("排行榜");
+    expect(screen.queryByRole("button", { name: "排行榜分类" })).toBeNull();
+    // 页面级 KPI 带只有一条（StatsKpis 四格）；资源数量与运行时概览不再各占 KpiStrip。
     const strips = Array.from(container.querySelectorAll("div[style]")).filter((el) =>
-      (el.getAttribute("style") || "").includes("minmax(120px"),
+      (el.getAttribute("style") || "").includes("minmax(140px"),
     );
     expect(strips).toHaveLength(1);
-    // 排行榜为统一主表卡：分类是可搜索下拉，指标表头点按切换升降序，工具栏在卡内，页面无原生 select。
-    const dimButton = screen.getByRole("button", { name: "排行榜分类" });
-    expect(dimButton.getAttribute("aria-haspopup")).toBe("listbox");
-    expect(screen.getByRole("button", { name: "Token" })).toBeTruthy();
-    expect(screen.queryByText("排序指标")).toBeNull();
     expect(container.querySelectorAll("select")).toHaveLength(0);
     // 分析区为一行两卡，且共用同一摘要母版：各 2 个大号数字、1 条占比条、4 个浅灰内嵌指标格。
     const cards = Array.from(container.querySelectorAll("section.rounded-2xl"));

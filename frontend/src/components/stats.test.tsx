@@ -1,59 +1,47 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { RankRow, RuntimeFleetCard } from "./stats";
-import type { NamedUsage, UsageReport } from "../lib/types";
+import { RuntimeFleetCard, StatsKpis } from "./stats";
+import type { UsageReport } from "../lib/types";
 
-const row: NamedUsage = {
-  id: "a-1",
-  name: "示例智能体",
-  workspace: "示例工作区 A",
-  total_tokens: 1_800_000_000,
-  cost_usd: 107.64,
-  run_seconds: 3960,
-  tasks: 85,
-  cancelled_tasks: 2,
-  failed_tasks: 9,
-};
+describe("统计 KPI 带", () => {
+  const report = {
+    active_window_days: 30,
+    totals: {
+      total_tokens: 1000,
+      input_tokens: 600,
+      output_tokens: 400,
+      cost_usd: 1.25,
+      cost_usd_ticks: 0,
+      cache_savings_usd: 0.05,
+      tasks: 4,
+      failed_tasks: 1,
+      cancelled_tasks: 0,
+      run_seconds: 120,
+    },
+    by_squad: [{ id: "sq-1", name: "小队甲", cost_usd: 0.5 }],
+  } as unknown as UsageReport;
 
-describe("排行榜行", () => {
-  const html = renderToStaticMarkup(<RankRow row={row} metric="tokens" max={1_800_000_000} />);
-
-  it("列宽照 Multica 统计榜：名称 1.6fr / 条 1fr，四个数值列定宽，不用 auto", () => {
-    expect(html).not.toContain("auto]");
-    const style = html.match(/grid-template-columns:[^"]+/)?.[0] ?? "";
-    expect(style).toContain("minmax(10rem, 1.6fr)");
-    expect(style).toContain("minmax(6rem, 1fr)");
-    expect(style).toContain("5rem 5rem 5rem 4rem");
+  it("与 Multica 官方统计页一致：四格 KPI、官方标签与提示，不带上涨箭头或 sparkline", () => {
+    const html = renderToStaticMarkup(<StatsKpis u={report} />);
+    expect(html).toContain("费用 · 30天");
+    expect(html).toContain("Token · 30天");
+    expect(html).toContain("耗时 · 30天");
+    expect(html).toContain("运行数 · 30天");
+    expect(html).not.toContain("任务总数");
+    expect(html).not.toContain("↑");
+    expect(html).not.toContain("↓");
+    expect(html).not.toContain("text-success");
+    expect(html).not.toContain("text-destructive");
+    expect(html).toContain("输入 600 · 输出 400");
+    expect(html).toContain("共 4 次运行");
+    expect(html).toContain("失败 1 次");
+    expect(html).toContain("其中小队触发");
   });
 
-  it("条在条列里（紧挨名称列），高 2px 轨道 + chart-1 填充", () => {
-    expect(html).toContain("h-2 overflow-hidden rounded-full bg-muted");
-    expect(html).toContain("bg-chart-1");
-  });
-
-  it("填充按占最大值的比例，当前排序的列高亮", () => {
-    expect(html).toContain("width:100%");
-    expect(html).toContain("text-body font-medium text-foreground");
-    const zero = renderToStaticMarkup(<RankRow row={{ ...row, total_tokens: 0 }} metric="tokens" max={1_800_000_000} />);
-    expect(zero).toContain("width:0%");
-  });
-
-  it("名称下方只标未上报用量，不再标失败", () => {
-    expect(html).toContain("示例工作区 A");
-    expect(html).not.toContain("次运行失败");
-    const partial = renderToStaticMarkup(<RankRow row={{ ...row, tasks_without_usage: 3 }} metric="tokens" max={1_800_000_000} />);
-    expect(partial).toContain("3 次运行未上报用量");
-  });
-
-  it("有运行没上报用量时 Token / 费用加 ≥，完全没用量写 —", () => {
-    const partial = renderToStaticMarkup(<RankRow row={{ ...row, tasks_without_usage: 3 }} metric="tokens" max={1_800_000_000} />);
-    expect(partial).toContain("≥1.8B");
-    expect(partial).toContain("≥$107.64");
-    const empty = renderToStaticMarkup(
-      <RankRow row={{ ...row, total_tokens: 0, cost_usd: 0, tasks_without_usage: 2 }} metric="cost" max={1} />,
-    );
-    expect(empty).toContain("—");
-    expect(empty).not.toContain("≥");
+  it("筛选具体小队时费用提示说明整队口径", () => {
+    const html = renderToStaticMarkup(<StatsKpis u={report} squadId="sq-1" squadName="小队甲" />);
+    expect(html).toContain("小队甲 整体（含委派成员）");
+    expect(html).not.toContain("其中小队触发");
   });
 });
 

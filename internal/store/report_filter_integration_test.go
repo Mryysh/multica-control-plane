@@ -156,6 +156,45 @@ func TestPostgresReportFilters(t *testing.T) {
 	if len(report.SquadMembers) != 1 || report.SquadMembers[0].AgentName != "审查员" || report.SquadMembers[0].Tasks != 2 {
 		t.Fatalf("p2 sq2 members = %+v", report.SquadMembers)
 	}
+
+	// 工作区作用域：ws2 的数据不能混进 ws1；by_workspace 合计与 totals 对齐。
+	mustExec(t, ctx, pg, `INSERT INTO workspace VALUES ('ws2','副工作区','sub',$1)`, beforeAll)
+	mustExec(t, ctx, pg, `INSERT INTO agent (id, name, workspace_id, kind, runtime_id, owner_id, runtime_mode) VALUES
+  ('cccccccc-cccc-cccc-cccc-cccccccccccc','副助理','ws2','user','11111111-2222-3333-4444-555555555555','11111111-1111-1111-1111-111111111111','local')`)
+	mustExec(t, ctx, pg, `INSERT INTO issue (id, workspace_id, creator_type, creator_id, project_id, status, title, number, created_at, updated_at) VALUES
+  ('i5','ws2','member','11111111-1111-1111-1111-111111111111',NULL,'todo','副工作区任务',801,$1,$1)`, inWindow)
+	mustExec(t, ctx, pg, `INSERT INTO agent_task_queue (id, agent_id, issue_id, runtime_id, status, failure_reason, squad_id, usage_squad_id, created_at, started_at, completed_at) VALUES
+  ('t6','cccccccc-cccc-cccc-cccc-cccccccccccc','i5','11111111-2222-3333-4444-555555555555','completed',NULL,NULL,NULL,$1,$1,$2)`, inWindow, inWindow.Add(10*time.Minute))
+	mustExec(t, ctx, pg, `INSERT INTO task_usage (task_id, provider, model, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd_ticks, created_at) VALUES
+  ('t6','cursor','claude',7,0,0,0,0,$1)`, inWindow)
+
+	ws1, err := pg.Usage(ctx, 2, ReportFilter{WorkspaceID: "ws1"})
+	if err != nil {
+		t.Fatalf("ws1 usage: %v", err)
+	}
+	if ws1.Totals.TotalTokens != 190 || ws1.Totals.Tasks != 4 || ws1.Totals.TasksWithoutUsage != 1 {
+		t.Fatalf("ws1 totals = %+v", ws1.Totals)
+	}
+	if len(ws1.ByWorkspace) != 1 || ws1.ByWorkspace[0].ID != "ws1" || ws1.ByWorkspace[0].TotalTokens != 190 {
+		t.Fatalf("ws1 by_workspace = %+v", ws1.ByWorkspace)
+	}
+	ws2, err := pg.Usage(ctx, 2, ReportFilter{WorkspaceID: "ws2"})
+	if err != nil {
+		t.Fatalf("ws2 usage: %v", err)
+	}
+	if ws2.Totals.TotalTokens != 7 || ws2.Totals.Tasks != 1 {
+		t.Fatalf("ws2 totals = %+v", ws2.Totals)
+	}
+	if len(ws2.ByWorkspace) != 1 || ws2.ByWorkspace[0].ID != "ws2" || len(ws2.ByAgent) != 1 || ws2.ByAgent[0].Name != "副助理" {
+		t.Fatalf("ws2 scoped dims = workspace %+v agents %+v", ws2.ByWorkspace, ws2.ByAgent)
+	}
+	ws1Err, err := pg.Errors(ctx, 2, ReportFilter{WorkspaceID: "ws1"})
+	if err != nil {
+		t.Fatalf("ws1 errors: %v", err)
+	}
+	if ws1Err.Totals.Failed != 1 || ws1Err.Totals.Total != 4 {
+		t.Fatalf("ws1 errors totals = %+v", ws1Err.Totals)
+	}
 }
 
 func TestPostgresRuntimeDedup(t *testing.T) {

@@ -65,7 +65,7 @@ export function sendJSON<T>(path: string, method: string, body?: unknown) {
   });
 }
 
-export type Query = { days?: number; refresh?: boolean; q?: string; project_id?: string; squad_id?: string; signal?: AbortSignal };
+export type Query = { days?: number; refresh?: boolean; q?: string; project_id?: string; squad_id?: string; workspace_id?: string; signal?: AbortSignal };
 
 // withQuery 拼窗口与刷新参数；refresh 让服务端绕过 60 秒缓存重算。
 export function withQuery(path: string, q: Query = {}) {
@@ -75,6 +75,7 @@ export function withQuery(path: string, q: Query = {}) {
   if (q.q) params.set("q", q.q);
   if (q.project_id) params.set("project_id", q.project_id);
   if (q.squad_id) params.set("squad_id", q.squad_id);
+  if (q.workspace_id) params.set("workspace_id", q.workspace_id);
   const qs = params.toString();
   if (!qs) return path;
   return `${path}${path.includes("?") ? "&" : "?"}${qs}`;

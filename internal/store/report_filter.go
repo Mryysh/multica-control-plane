@@ -6,15 +6,17 @@ import "strconv"
 // 空字符串表示不过滤。
 const StandaloneSquad = "__standalone__"
 
-// ReportFilter 是统计页顶部的项目 / 归属筛选条件。
+// ReportFilter 是统计页顶部的项目 / 归属 / 工作区筛选条件。
+// WorkspaceID 由工作区列表下钻带入，用于呈现该工作区作用域的统计。
 type ReportFilter struct {
-	ProjectID string `json:"project_id,omitempty"`
-	SquadID   string `json:"squad_id,omitempty"`
+	ProjectID   string `json:"project_id,omitempty"`
+	SquadID     string `json:"squad_id,omitempty"`
+	WorkspaceID string `json:"workspace_id,omitempty"`
 }
 
 // Active 表示是否应用了任一筛选。
 func (f ReportFilter) Active() bool {
-	return f.ProjectID != "" || f.SquadID != ""
+	return f.ProjectID != "" || f.SquadID != "" || f.WorkspaceID != ""
 }
 
 // FilterProject 是项目筛选下拉的一个选项。
@@ -73,6 +75,23 @@ func (b *filterArgs) squadCond(atqAlias string, f ReportFilter) string {
 		return " AND " + expr + " IS NULL"
 	}
 	return " AND " + expr + " = " + b.add(f.SquadID) + "::text"
+}
+
+// workspaceCond 按任务所属工作区过滤：优先 issue 的工作区，缺失 issue 时回退到智能体所在工作区。
+// issue 保留的历史运行仍能归到原工作区（智能体硬删除后 agent 行已不存在）。
+func (b *filterArgs) workspaceCond(issueAlias, atqAlias string, f ReportFilter) string {
+	if f.WorkspaceID == "" {
+		return ""
+	}
+	return " AND COALESCE(" + issueAlias + ".workspace_id, (SELECT wa.workspace_id FROM agent wa WHERE wa.id = " + atqAlias + ".agent_id))::text = " + b.add(f.WorkspaceID) + "::text"
+}
+
+// issueWorkspaceCond 生成直接作用在 issue 表上的工作区过滤（任务总数口径）。
+func (b *filterArgs) issueWorkspaceCond(issueAlias string, f ReportFilter) string {
+	if f.WorkspaceID == "" {
+		return ""
+	}
+	return " AND " + issueAlias + ".workspace_id::text = " + b.add(f.WorkspaceID) + "::text"
 }
 
 // squadTextExpr 返回有效的 Squad 归属（文本）：优先 usage_squad_id，缺失时用 squad_id。

@@ -100,6 +100,7 @@ const messages: Record<string, string> = {
   "暂无数据": "No data",
   "只看前 {n} 个": "Show first {n}",
   "展开全部": "Show all",
+  "近 {days} 天 · 按运行开始顺序汇总，未上报用量的运行按 0 计。": "Last {days} days · Aggregated in run order; runs without usage are counted as 0.",
 };
 
 export default messages;

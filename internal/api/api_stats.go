@@ -16,12 +16,16 @@ import (
 
 var reportUUIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
+// 工作区 ID：真实库为 UUID；演示数据使用 ws-* 标识。
+var reportWorkspacePattern = regexp.MustCompile(`^(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|ws-[a-z0-9-]+)$`)
+
 // parseReportFilter 读取并校验统计页的项目 / 归属筛选参数；非法值返回 400。
 func parseReportFilter(w http.ResponseWriter, r *http.Request) (store.ReportFilter, bool) {
 	q := r.URL.Query()
 	f := store.ReportFilter{
-		ProjectID: strings.TrimSpace(q.Get("project_id")),
-		SquadID:   strings.TrimSpace(q.Get("squad_id")),
+		ProjectID:   strings.TrimSpace(q.Get("project_id")),
+		SquadID:     strings.TrimSpace(q.Get("squad_id")),
+		WorkspaceID: strings.TrimSpace(q.Get("workspace_id")),
 	}
 	if f.ProjectID != "" && !reportUUIDPattern.MatchString(f.ProjectID) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "项目参数无效"})
@@ -31,11 +35,15 @@ func parseReportFilter(w http.ResponseWriter, r *http.Request) (store.ReportFilt
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "归属参数无效"})
 		return f, false
 	}
+	if f.WorkspaceID != "" && !reportWorkspacePattern.MatchString(f.WorkspaceID) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "工作区参数无效"})
+		return f, false
+	}
 	return f, true
 }
 
 func reportCacheKey(days int, filter store.ReportFilter) string {
-	return fmt.Sprintf("%d|%s|%s", days, filter.ProjectID, filter.SquadID)
+	return fmt.Sprintf("%d|%s|%s|%s", days, filter.ProjectID, filter.SquadID, filter.WorkspaceID)
 }
 
 func daysCacheKey(days int) string { return fmt.Sprintf("%d", days) }

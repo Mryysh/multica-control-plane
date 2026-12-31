@@ -631,6 +631,13 @@ func (DemoStore) Errors(_ context.Context, days int, filter ReportFilter) (Error
 		"a-3": {"sq-2", "研报流水线小队", "示例工作区 B"},
 	}
 	if filter.Active() {
+		wsName := ""
+		if filter.WorkspaceID != "" {
+			wsName = demoWorkspaceNames[filter.WorkspaceID]
+			if wsName == "" {
+				return buildErrorReport(nil, nil, nil, days), nil
+			}
+		}
 		project := demoInternalProjectID(filter.ProjectID)
 		squad := filter.SquadID
 		if squad != "" && squad != StandaloneSquad {
@@ -638,6 +645,9 @@ func (DemoStore) Errors(_ context.Context, days int, filter ReportFilter) (Error
 		}
 		filtered := make([]struct{ id, name, workspace string }, 0, len(agents))
 		for _, ag := range agents {
+			if wsName != "" && ag.workspace != wsName {
+				continue
+			}
 			if project != "" && ag.workspace != demoProjectWorkspace[project] {
 				continue
 			}
@@ -1021,10 +1031,8 @@ func (DemoStore) Ops(context.Context) (OpsSnapshot, error) {
 
 // Monitor 给运维页一组有起伏的样例：运行量、失败与分位都能看出趋势。
 func (DemoStore) Monitor(_ context.Context, days int) (RunMonitor, error) {
+	// 演示数据同样遵守页头时间范围，避免页头「近 30 天」而 KPI 只显示近 14 天。
 	days = usage.ClampDays(days)
-	if days > 14 {
-		days = 14
-	}
 	now := time.Now().In(shanghaiLoc())
 	out := RunMonitor{ActiveWindowDays: days, GeneratedAt: time.Now().UTC()}
 	for i := days - 1; i >= 0; i-- {

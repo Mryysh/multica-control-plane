@@ -20,4 +20,5 @@ export type ReportFilterProps = {
   projectId?: string;
   squadId?: string;
   squadName?: string;
+  workspaceId?: string;
 };

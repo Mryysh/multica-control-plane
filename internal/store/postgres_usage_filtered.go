@@ -166,13 +166,27 @@ func (p *Postgres) filteredUsage(ctx context.Context, days int, f ReportFilter) 
 		},
 		func(ctx context.Context) (err error) { byTask, err = p.filteredTaskUsageList(ctx, days, f); return err },
 		func(ctx context.Context) (err error) { issues, err = p.filteredIssueTotals(ctx, days, f); return err },
-		func(ctx context.Context) (err error) { fleet, err = p.loadRuntimeFleet(ctx); return err },
-		func(ctx context.Context) (err error) { buckets, err = p.loadDurationBuckets(ctx, days); return err },
+		func(ctx context.Context) (err error) {
+			if f.WorkspaceID != "" {
+				return nil
+			}
+			fleet, err = p.loadRuntimeFleet(ctx)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			if f.WorkspaceID != "" {
+				return nil
+			}
+			buckets, err = p.loadDurationBuckets(ctx, days)
+			return err
+		},
 	); err != nil {
 		return UsageReport{}, err
 	}
-	if err := p.attachCacheHits(ctx, days, &fleet); err != nil {
-		return UsageReport{}, err
+	if f.WorkspaceID == "" {
+		if err := p.attachCacheHits(ctx, days, &fleet); err != nil {
+			return UsageReport{}, err
+		}
 	}
 	return UsageReport{
 		ActiveWindowDays:  days,
@@ -203,7 +217,7 @@ func (p *Postgres) filteredUsage(ctx context.Context, days int, f ReportFilter) 
 func (p *Postgres) filteredUsageRange(ctx context.Context, w Window, f ReportFilter) (UsageTotals, []DailyUsage, []DailyModelUsage, error) {
 	b := newFilterArgs(w.Since)
 	until := b.add(optionalTimeArg(w.Until))
-	cond := b.projectCond("i", f) + b.squadCond("atq", f)
+	cond := b.projectCond("i", f) + b.workspaceCond("i", "atq", f) + b.squadCond("atq", f)
 	rows, err := p.pool.Query(ctx, `
 SELECT
   (tu.created_at AT TIME ZONE 'Asia/Shanghai')::date::text,
@@ -241,7 +255,7 @@ ORDER BY 1`, b.args...)
 func (p *Postgres) filteredRuntimeSeries(ctx context.Context, w Window, f ReportFilter) (UsageTotals, []DailyUsage, error) {
 	b := newFilterArgs(w.Since)
 	until := b.add(optionalTimeArg(w.Until))
-	cond := b.projectCond("i", f) + b.squadCond("atq", f)
+	cond := b.projectCond("i", f) + b.workspaceCond("i", "atq", f) + b.squadCond("atq", f)
 	var totals UsageTotals
 	err := p.pool.QueryRow(ctx, `
 SELECT
@@ -295,7 +309,7 @@ ORDER BY 1`, b.args...)
 func (p *Postgres) filteredTasksWithoutUsage(ctx context.Context, w Window, f ReportFilter) (int64, error) {
 	b := newFilterArgs(w.Since)
 	until := b.add(optionalTimeArg(w.Until))
-	cond := b.projectCond("i", f) + b.squadCond("atq", f)
+	cond := b.projectCond("i", f) + b.workspaceCond("i", "atq", f) + b.squadCond("atq", f)
 	var n int64
 	err := p.pool.QueryRow(ctx, `
 SELECT COUNT(*)::bigint
@@ -313,13 +327,14 @@ WHERE atq.status IN ('completed', 'failed', 'cancelled')
 func (p *Postgres) filteredIssueTotals(ctx context.Context, days int, f ReportFilter) (IssueTotals, error) {
 	b := newFilterArgs(cutoff(days))
 	project := b.projectCond("i", f)
+	workspace := b.issueWorkspaceCond("i", f)
 	var t IssueTotals
-	where := " WHERE TRUE" + project
+	where := " WHERE TRUE" + project + workspace
 	join := ""
 	countExpr := "COUNT(*)"
 	if f.SquadID != "" {
 		join = " JOIN agent_task_queue atq ON atq.issue_id = i.id"
-		where = " WHERE atq.status IN ('completed', 'failed', 'cancelled') AND atq.completed_at IS NOT NULL" + project + b.squadCond("atq", f)
+		where = " WHERE atq.status IN ('completed', 'failed', 'cancelled') AND atq.completed_at IS NOT NULL" + project + workspace + b.squadCond("atq", f)
 		countExpr = "COUNT(DISTINCT i.id)"
 	}
 	err := p.pool.QueryRow(ctx, `
@@ -353,7 +368,7 @@ ORDER BY 1`, b.args...)
 
 func (p *Postgres) filteredByWorkspace(ctx context.Context, days int, f ReportFilter) ([]NamedUsage, error) {
 	b := newFilterArgs(cutoff(days))
-	cond := b.projectCond("i", f) + b.squadCond("atq", f)
+	cond := b.projectCond("i", f) + b.workspaceCond("i", "atq", f) + b.squadCond("atq", f)
 	rows, err := p.pool.Query(ctx, `
 SELECT w.id::text, w.name, '',
        LOWER(COALESCE(tu.provider, '')), COALESCE(tu.model, ''),
@@ -413,7 +428,7 @@ ORDER BY 3 DESC`, b.args...)
 
 func (p *Postgres) filteredByAgent(ctx context.Context, days int, f ReportFilter) ([]NamedUsage, error) {
 	b := newFilterArgs(cutoff(days))
-	cond := b.projectCond("i", f) + b.squadCond("atq", f)
+	cond := b.projectCond("i", f) + b.workspaceCond("i", "atq", f) + b.squadCond("atq", f)
 	rows, err := p.pool.Query(ctx, `
 SELECT COALESCE(a.id::text, '__deleted_agents__'),
        COALESCE(a.name, '已删除的智能体'),
@@ -478,7 +493,7 @@ ORDER BY 4 DESC`, b.args...)
 
 func (p *Postgres) filteredByUser(ctx context.Context, days int, f ReportFilter) ([]NamedUsage, error) {
 	b := newFilterArgs(cutoff(days))
-	cond := b.projectCond("i", f) + b.squadCond("atq", f)
+	cond := b.projectCond("i", f) + b.workspaceCond("i", "atq", f) + b.squadCond("atq", f)
 	rows, err := p.pool.Query(ctx, `
 SELECT u.id::text, COALESCE(NULLIF(u.name, ''), u.email), '',
        LOWER(COALESCE(tu.provider, '')), COALESCE(tu.model, ''),
@@ -536,7 +551,7 @@ ORDER BY 3 DESC`, b.args...)
 
 func (p *Postgres) filteredByModel(ctx context.Context, days int, f ReportFilter) ([]NamedUsage, error) {
 	b := newFilterArgs(cutoff(days))
-	cond := b.projectCond("i", f) + b.squadCond("atq", f)
+	cond := b.projectCond("i", f) + b.workspaceCond("i", "atq", f) + b.squadCond("atq", f)
 	rows, err := p.pool.Query(ctx, `
 SELECT '', '', '',
        LOWER(COALESCE(tu.provider, '')), COALESCE(NULLIF(tu.model, ''), '(unknown)'),
@@ -611,7 +626,7 @@ GROUP BY 1, 2`, b.args...)
 
 func (p *Postgres) filteredByProvider(ctx context.Context, days int, f ReportFilter) ([]NamedUsage, error) {
 	b := newFilterArgs(cutoff(days))
-	cond := b.projectCond("i", f) + b.squadCond("atq", f)
+	cond := b.projectCond("i", f) + b.workspaceCond("i", "atq", f) + b.squadCond("atq", f)
 	rows, err := p.pool.Query(ctx, `
 SELECT LOWER(COALESCE(tu.provider, '')), LOWER(COALESCE(tu.provider, '')), '',
        LOWER(COALESCE(tu.provider, '')), COALESCE(tu.model, ''),
@@ -644,7 +659,7 @@ GROUP BY LOWER(COALESCE(tu.provider, '')), COALESCE(tu.model, '')`, b.args...)
 
 func (p *Postgres) filteredByProject(ctx context.Context, days int, f ReportFilter) ([]NamedUsage, error) {
 	b := newFilterArgs(cutoff(days))
-	cond := b.projectCond("i", f) + b.squadCond("atq", f)
+	cond := b.projectCond("i", f) + b.workspaceCond("i", "atq", f) + b.squadCond("atq", f)
 	rows, err := p.pool.Query(ctx, `
 SELECT COALESCE(p.id::text, '(none)'), COALESCE(p.title, '(未关联项目)'), '',
        LOWER(COALESCE(tu.provider, '')), COALESCE(tu.model, ''),
@@ -702,7 +717,7 @@ GROUP BY COALESCE(p.id::text, '(none)'), COALESCE(p.title, '(未关联项目)')`
 
 func (p *Postgres) filteredBySquad(ctx context.Context, days int, f ReportFilter) ([]NamedUsage, error) {
 	b := newFilterArgs(cutoff(days))
-	cond := b.projectCond("i", f) + b.squadCond("atq", f)
+	cond := b.projectCond("i", f) + b.workspaceCond("i", "atq", f) + b.squadCond("atq", f)
 	expr := squadTextExpr("atq")
 	rows, err := p.pool.Query(ctx, `
 SELECT COALESCE(s.id::text, '(none)'), COALESCE(s.name, '(独立运行)'), '',
@@ -761,7 +776,7 @@ GROUP BY COALESCE(s.id::text, '(none)'), COALESCE(s.name, '(独立运行)')`, b.
 
 func (p *Postgres) filteredByRuntime(ctx context.Context, days int, f ReportFilter) ([]NamedUsage, error) {
 	b := newFilterArgs(cutoff(days))
-	cond := b.projectCond("i", f) + b.squadCond("atq", f)
+	cond := b.projectCond("i", f) + b.workspaceCond("i", "atq", f) + b.squadCond("atq", f)
 	rows, err := p.pool.Query(ctx, `
 SELECT COALESCE(r.id::text, 'deleted:' || w.id::text),
        COALESCE(NULLIF(TRIM(r.custom_name), ''), NULLIF(TRIM(r.name), ''), '(已删除的运行时)'),
@@ -830,7 +845,7 @@ GROUP BY COALESCE(r.id::text, 'deleted:' || w.id::text),
 
 func (p *Postgres) filteredSquadMembers(ctx context.Context, days int, f ReportFilter) ([]SquadMemberUsage, error) {
 	b := newFilterArgs(cutoff(days))
-	cond := b.projectCond("i", f) + b.squadCond("atq", f)
+	cond := b.projectCond("i", f) + b.workspaceCond("i", "atq", f) + b.squadCond("atq", f)
 	expr := squadTextExpr("atq")
 	byKey := map[string]*SquadMemberUsage{}
 	order := make([]string, 0)
@@ -971,7 +986,7 @@ GROUP BY s.id, atq.agent_id, a.name, w.name`, b.args...)
 
 func (p *Postgres) filteredTaskUsageList(ctx context.Context, days int, f ReportFilter) ([]TaskUsageRow, error) {
 	b := newFilterArgs(cutoff(days))
-	cond := b.projectCond("i0", f) + b.squadCond("atq0", f)
+	cond := b.projectCond("i0", f) + b.workspaceCond("i0", "atq0", f) + b.squadCond("atq0", f)
 	rows, err := p.pool.Query(ctx, `
 WITH per_task AS (
   SELECT tu.task_id,
