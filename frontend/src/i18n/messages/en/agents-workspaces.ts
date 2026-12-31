@@ -199,6 +199,7 @@ const messages: Record<string, string> = {
   "阻塞": "Blocked",
   "静默": "Idle",
   "高": "High",
+  "点击工作区查看该工作区的统计": "Click a workspace to view its statistics",
 };
 
 export default messages;

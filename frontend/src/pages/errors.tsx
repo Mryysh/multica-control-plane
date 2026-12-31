@@ -18,6 +18,7 @@ import { Button } from "../components/button";
 import { Note } from "../components/note";
 import { Card, EmptyState, ErrorState, Kpi, KpiStrip, LoadingBar, Seg, Skeleton, rangeOf } from "../components/ui";
 import { CHART_AXIS, CHART_BAR_RADIUS, CHART_GRID, CHART_TOOLTIP, axisTicks } from "../components/chart-style";
+import { ChartLegend, ChartWindow } from "../components/chart-legend";
 import type { PageProps, ReportFilterProps } from "./page-props";
 
 // 失败分类的名称与配色在 lib/failure-class.ts，运行监控页共用同一份。
@@ -29,9 +30,10 @@ function hasRateSample(row: { total: number }) {
   return row.total >= MIN_RATE_SAMPLE;
 }
 
-export function ErrorsPage({ days, reload, noCache, projectId = "", squadId = "" }: PageProps & ReportFilterProps) {
-  const { data, error, loading, retry } = useLoad("errors:" + days + ":" + projectId + ":" + squadId + ":" + reload + ":" + noCache, (signal) =>
-    getJSON<ErrorReport>("/api/errors", { days, refresh: noCache, project_id: projectId, squad_id: squadId, signal }),
+export function ErrorsPage({ days, reload, noCache, projectId = "", squadId = "", workspaceId = "", onNavigate }: PageProps & ReportFilterProps) {
+  const { data, error, loading, retry } = useLoad(
+    "errors:" + days + ":" + projectId + ":" + squadId + ":" + workspaceId + ":" + reload + ":" + noCache,
+    (signal) => getJSON<ErrorReport>("/api/errors", { days, refresh: noCache, project_id: projectId, squad_id: squadId, workspace_id: workspaceId, signal }),
   );
   if (error) return <ErrorState message={error} onRetry={retry} />;
   if (!data) return <Skeleton cards={3} />;
@@ -39,40 +41,45 @@ export function ErrorsPage({ days, reload, noCache, projectId = "", squadId = ""
   const agents = data.by_agent || [];
   const squads = data.by_squad || [];
   const worst = agents[0];
+  const lowSample = totals.total > 0 && totals.total < MIN_RATE_SAMPLE;
   return (
     <div className="space-y-4">
       <LoadingBar active={loading} />
       <KpiStrip cols={3}>
         <Kpi
-          label={t("失败运行 · 近 {days} 天", { days })}
+          label={t("失败运行 · {days}天", { days })}
           value={fmtNum(totals.failed)}
-          hint={t("完成 + 失败共 {n} 次", { n: fmtNum(totals.total) })}
+          hint={t("共 {n} 次运行", { n: fmtNum(totals.total) })}
         />
         <Kpi
-          label={t("失败率 · 近 {days} 天", { days })}
+          label={t("失败率 · {days}天", { days })}
           value={fmtFailRate(totals.failed, totals.total)}
-          hint={t("{total} 次中失败 {failed} 次", { total: fmtNum(totals.total), failed: fmtNum(totals.failed) })}
+          hint={t("{total} 次运行中有 {failed} 次失败 · {rate}", {
+            total: fmtNum(totals.total),
+            failed: fmtNum(totals.failed),
+            rate: fmtFailRate(totals.failed, totals.total),
+          })}
         />
         <Kpi
-          label={t("受影响智能体 · 近 {days} 天", { days })}
+          label={t("受影响智能体 · {days}天", { days })}
           value={fmtNum(agents.length)}
           hint={worst ? t("最多 {name} · {n} 次", { name: worst.agent_name, n: fmtNum(worst.failed) }) : t("没有智能体失败")}
         />
       </KpiStrip>
-      {/* 失败率口径全站只在这里说明一次：失败 ÷（完成 + 失败），取消不进分母。 */}
-      <Note>{t("失败率不含已取消的运行；失败次数包含还没开始执行就失败的运行（如排队超时），所以会比用量页的失败次数多。")}</Note>
-      {totals.total > 0 && totals.total < MIN_RATE_SAMPLE ? (
-        <Note tone="warn">{t("所选时间范围内运行不足 {n} 次，失败率参考价值有限。", { n: MIN_RATE_SAMPLE })}</Note>
-      ) : null}
+      {/* 失败率口径全站只在这里说明一次；小样本提示合并进同一条 Note，保持每页最多一条。 */}
+      <Note tone={lowSample ? "warn" : undefined}>
+        {t("失败率不含已取消的运行；失败次数包含还没开始执行就失败的运行（如排队超时），所以会比用量页的失败次数多。")}
+        {lowSample ? " " + t("所选时间范围内运行不足 {n} 次，失败率参考价值有限。", { n: MIN_RATE_SAMPLE }) : ""}
+      </Note>
       {totals.failed === 0 ? (
         <Card>
-          <EmptyState title={projectId || squadId ? t("当前筛选条件下没有失败的运行") : t("所选时间范围内没有失败的运行")} />
+          <EmptyState title={projectId || squadId || workspaceId ? t("当前筛选条件下没有失败的运行") : t("所选时间范围内没有失败的运行")} />
         </Card>
       ) : (
         <>
           <ErrorTrend daily={data.daily || []} days={days} />
           <FailureMix report={data} />
-          <Offenders rows={agents} squads={squads} />
+          <Offenders rows={agents} squads={squads} squadId={squadId} onNavigate={onNavigate} />
         </>
       )}
     </div>
@@ -101,19 +108,14 @@ function ErrorTrend({ daily, days }: { daily: FailureDay[]; days: number }) {
     <Card
       title={<Heading>{grain === "weekly" ? t("每周错误") : t("每日错误")}</Heading>}
       extra={
-        range.weekly && !weeklyOnly ? (
-          <Seg value={dim} onChange={setDim} options={[["daily", t("按天")], ["weekly", t("按周")]]} />
-        ) : null
+        <div className="flex flex-wrap items-center gap-2">
+          <ChartWindow>{t("近 {days} 天", { days })}</ChartWindow>
+          {range.weekly && !weeklyOnly ? (
+            <Seg value={dim} onChange={setDim} options={[["daily", t("按天")], ["weekly", t("按周")]]} />
+          ) : null}
+        </div>
       }
     >
-      <div className="mb-2 flex flex-wrap gap-3 text-caption text-muted-foreground">
-        {classes.map((c) => (
-          <span key={c} className="inline-flex items-center gap-1.5">
-            <span className="size-2 rounded-sm" style={{ background: classColor(c) }} />
-            {classLabel(c)}
-          </span>
-        ))}
-      </div>
       <div className="h-64">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={rows} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
@@ -153,6 +155,7 @@ function ErrorTrend({ daily, days }: { daily: FailureDay[]; days: number }) {
           </BarChart>
         </ResponsiveContainer>
       </div>
+      <ChartLegend items={classes.map((c) => ({ key: c, label: classLabel(c), color: classColor(c) }))} />
     </Card>
   );
 }
@@ -241,7 +244,7 @@ function offenderRows(rows: AgentFailure[], squads: SquadFailure[], group: Offen
 }
 
 // 问题最多的智能体 / 小队：条高按当前排序的指标，条内按失败原因分段。
-function Offenders({ rows, squads }: { rows: AgentFailure[]; squads: SquadFailure[] }) {
+function Offenders({ rows, squads, squadId = "", onNavigate }: { rows: AgentFailure[]; squads: SquadFailure[]; squadId?: string; onNavigate?: PageProps["onNavigate"] }) {
   const [group, setGroup] = useUrlParam<OffenderGroup>("errGroup", "agent", ERROR_GROUPS);
   const [sortBy, setSortBy] = useUrlParam<SortBy>("errSort", "failed", ERROR_SORTS);
   const [pageParam, setPageParam] = useUrlParam<string>("errPage", "1");
@@ -250,7 +253,8 @@ function Offenders({ rows, squads }: { rows: AgentFailure[]; squads: SquadFailur
   const pageSize = Math.min(200, Math.max(1, Math.floor(Number(sizeParam)) || DEFAULT_PAGE_SIZE));
   const setPage = (n: number) => setPageParam(n > 1 ? String(n) : "1");
   const setPageSize = (n: number) => setSizeParam(String(n));
-  const canGroup = squads.length > 0;
+  // 已经筛选了具体小队时，智能体/小队分组切换没有意义（与 Multica 一致隐藏）。
+  const canGroup = squads.length > 0 && !(squadId && squadId !== "__standalone__");
   const effectiveGroup: OffenderGroup = canGroup ? group : "agent";
   const items = offenderRows(rows, squads, effectiveGroup);
   const label = effectiveGroup === "squad" ? t("小队") : t("智能体");
@@ -302,7 +306,18 @@ function Offenders({ rows, squads }: { rows: AgentFailure[]; squads: SquadFailur
           return (
             <li key={row.id} className={OFFENDER_GRID + " px-1 py-2"} style={OFFENDER_COLS}>
               <div className="min-w-0">
-                <span className="block truncate text-body font-medium">{row.name}</span>
+                {effectiveGroup === "agent" && onNavigate ? (
+                  <button
+                    type="button"
+                    className="block max-w-full truncate text-left text-body font-medium underline-offset-2 hover:text-primary hover:underline"
+                    title={t("在运行记录中查看 {name}", { name: row.name })}
+                    onClick={() => onNavigate("runs", row.name)}
+                  >
+                    {row.name}
+                  </button>
+                ) : (
+                  <span className="block truncate text-body font-medium">{row.name}</span>
+                )}
                 <span className="block truncate text-caption text-muted-foreground">{row.workspace}</span>
               </div>
               <div className="h-2 overflow-hidden rounded-full bg-muted">

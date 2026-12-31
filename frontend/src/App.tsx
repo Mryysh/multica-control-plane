@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { api, getJSON, setUnauthorizedHandler, watchGeneratedAt } from "./lib/api";
 import { fmtClock } from "./lib/format";
-import type { AuthConfig, FilterOptions, Me, Page, StatsTab } from "./lib/types";
+import type { AuthConfig, FilterOptions, Me, Page, StatsTab, WorkspaceRow } from "./lib/types";
 import { CommandPalette, type CommandItem } from "./components/command-palette";
 import { Button, btnClass } from "./components/button";
 import { Skeleton, TIME_RANGES } from "./components/ui";
@@ -140,8 +140,8 @@ function groupIdOfPage(page: Page) {
 const COMMAND_ITEMS: CommandItem[] = [
   { page: "overview", label: t("总览"), group: t("导航") },
   ...STATS_NAV.map(([page, label]) => ({ page, label, group: t("统计分析") })),
-  ...OBSERVABILITY_NAV.map(([page, label]) => ({ page, label, group: t("可观测") })),
-  ...PLATFORM_NAV.map(([page, label]) => ({ page, label, group: t("平台运营") })),
+  ...OBSERVABILITY_NAV.map(([page, label]) => ({ page, label, group: t("运行监控") })),
+  ...PLATFORM_NAV.map(([page, label]) => ({ page, label, group: t("治理") })),
 ];
 
 // 登录是独立页面：未登录访问任何页面都换到 /login，登录后再回看板。
@@ -256,6 +256,9 @@ export function App() {
   const [query, setQuery] = useState(() => initial.get("q") || "");
   const [projectId, setProjectId] = useState(() => initial.get("project_id") || "");
   const [squadId, setSquadId] = useState(() => initial.get("squad_id") || "");
+  const [workspaceId, setWorkspaceId] = useState(() => initial.get("workspace_id") || "");
+  const [workspaceOption, setWorkspaceOption] = useState<{ id: string; name: string } | null>(null);
+  const workspaceName = workspaceOption?.id === workspaceId ? workspaceOption.name : "";
   const [reportFilterOptions, setReportFilterOptions] = useState<FilterOptions | null>(null);
   const [rangeOpen, setRangeOpen] = useState(false);
   // 分组默认展开「分析」「平台运营」，其余按需展开；停在其他分组的页面时初始也展开对应分组。
@@ -414,9 +417,10 @@ export function App() {
     const nextTab: StatsTab = nextPage === "stats" ? (tab ?? "usage") : statsTab;
     setQuery(nextQuery);
     if (nextPage !== page) {
-      // 跨页深链可按 extra 带入项目 / 归属筛选（如项目的「查看这个项目的用量」）；普通切页照旧清空。
+      // 跨页深链可按 extra 带入项目 / 归属 / 工作区筛选；普通切页照旧清空。
       setProjectId(extra?.project_id || "");
       setSquadId(extra?.squad_id || "");
+      setWorkspaceId(extra?.workspace_id || "");
     }
     if (nextPage === "stats") setStatsTab(nextTab);
     setPage(nextPage);
@@ -498,6 +502,13 @@ export function App() {
     history.replaceState({}, "", "/?" + params.toString());
   }
 
+  function clearWorkspace() {
+    setWorkspaceId("");
+    const params = new URLSearchParams(location.search);
+    params.delete("workspace_id");
+    history.replaceState({}, "", "/?" + params.toString());
+  }
+
   function refresh() {
     setReload((prev) => {
       const next = prev.tick + 1;
@@ -507,8 +518,16 @@ export function App() {
 
   // 这两个 effect 必须在登录分支之前：登录前后 hook 数量必须一致，
   // 否则 React 会报 "Rendered more hooks than during the previous render"。
-  const showStatsTime = page === "overview" || STATS_PAGES.includes(page) || page === "ops";
+  const showStatsTime = page === "overview" || STATS_PAGES.includes(page) || page === "ops" || page === "prices";
   const showReportFilter = page === "stats";
+  const headerTz = page === "clients" ? "UTC" : (tzLabel || "GMT+8");
+  // 工作区作用域下，项目 / 归属只列出该工作区的候选项。
+  const scopedFilterOptions = reportFilterOptions && workspaceId
+    ? {
+        projects: reportFilterOptions.projects.filter((p) => !p.workspace_id || p.workspace_id === workspaceId),
+        squads: reportFilterOptions.squads.filter((s) => !s.workspace_id || s.workspace_id === workspaceId),
+      }
+    : reportFilterOptions;
   // 项目 / 归属筛选项只在统计页需要；切换页面后按需拉取一次。
   useEffect(() => {
     if (!showReportFilter || needLogin) return;
@@ -521,21 +540,56 @@ export function App() {
         const params = new URLSearchParams(location.search);
         const p = params.get("project_id") || "";
         const s = params.get("squad_id") || "";
+        let changed = false;
         if (p && s && s !== "__standalone__") {
           const project = next.projects.find((item) => item.id === p);
           const squad = next.squads.find((item) => item.id === s);
           if (project?.workspace_id && squad?.workspace_id && project.workspace_id !== squad.workspace_id) {
             setProjectId("");
             params.delete("project_id");
-            history.replaceState({}, "", "/?" + params.toString());
+            changed = true;
           }
         }
+        // 工作区作用域下，清掉不属于该工作区的项目 / 归属筛选。
+        const ws = params.get("workspace_id") || "";
+        if (ws && p && params.get("project_id")) {
+          const project = next.projects.find((item) => item.id === p);
+          if (project?.workspace_id && project.workspace_id !== ws) {
+            setProjectId("");
+            params.delete("project_id");
+            changed = true;
+          }
+        }
+        if (ws && s && s !== "__standalone__" && params.get("squad_id")) {
+          const squad = next.squads.find((item) => item.id === s);
+          if (squad?.workspace_id && squad.workspace_id !== ws) {
+            setSquadId("");
+            params.delete("squad_id");
+            changed = true;
+          }
+        }
+        if (changed) history.replaceState({}, "", "/?" + params.toString());
       })
       .catch(() => {});
     return () => {
       live = false;
     };
   }, [showReportFilter, needLogin]);
+
+  // 工作区名称：从工作区列表下钻到统计页时按需读取；读取失败时退回显示工作区编号。
+  useEffect(() => {
+    if (!workspaceId || needLogin) return;
+    let live = true;
+    getJSON<{ items: WorkspaceRow[] }>("/api/workspaces", { days: 1 })
+      .then((next) => {
+        if (!live) return;
+        setWorkspaceOption({ id: workspaceId, name: (next.items || []).find((w) => w.id === workspaceId)?.name || "" });
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [workspaceId, needLogin]);
 
   // 自动刷新：只在有时间范围的页生效，60 秒一次，并绕过接口缓存。
   useEffect(() => {
@@ -655,15 +709,16 @@ export function App() {
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <h1 className="text-title font-semibold">{title}</h1>
-              {desc || (showStatsTime && dataAt) ? (
+              {desc || showStatsTime ? (
                 <p className="mt-1 text-label text-muted-foreground">
                   {desc ? <span>{desc}</span> : null}
-                  {desc && showStatsTime && dataAt ? <span> · </span> : null}
-                  {showStatsTime && dataAt ? <span title={t("数据更新时间")}>{t("数据截至 {time}", { time: fmtClock(dataAt) })}</span> : null}
-                  {/* 时区标签按上游写法：用 Intl 的 shortOffset 格式化成「GMT+8」，
-                      文案与上游 timezone_and_updated 一致（「{tz} · 更新于 {time}」）。
-                      统计窗口按上海自然日折算而非滚动 24 小时，必须告知读者折日基准。 */}
-                  {showStatsTime ? <span className="text-muted-foreground"> · {tzLabel}</span> : null}
+                  {desc && showStatsTime ? <span> · </span> : null}
+                  {/* 与上游 timezone_and_updated 同一句式；客户端活跃按上游 UTC 日表统计，单独标 UTC。 */}
+                  {showStatsTime && dataAt ? (
+                    <span title={t("数据更新时间")}>{t("{tz} · 更新于 {time}", { tz: headerTz, time: fmtClock(dataAt) })}</span>
+                  ) : showStatsTime ? (
+                    <span>{headerTz}</span>
+                  ) : null}
                 </p>
               ) : null}
             </div>
@@ -671,8 +726,26 @@ export function App() {
               {/* 筛选顺序统一为「条件筛选 → 时间范围（最后）」：统计页的项目/归属在前，时间范围在后。 */}
               {showReportFilter ? (
                 <>
+                  {workspaceId ? (
+                    <span className="inline-flex h-8 items-center gap-1 rounded-md border border-surface-border bg-card pr-1 pl-2.5 text-label">
+                      <Boxes className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                      <span className="text-muted-foreground">{t("工作区")}</span>
+                      <span className="max-w-40 truncate font-medium" title={workspaceName || workspaceId}>
+                        {workspaceName || workspaceId}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={t("清除工作区筛选")}
+                        title={t("清除工作区筛选")}
+                        className="ml-0.5 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                        onClick={clearWorkspace}
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    </span>
+                  ) : null}
                   <ReportFilterControls
-                    options={reportFilterOptions}
+                    options={scopedFilterOptions}
                     projectId={projectId}
                     squadId={squadId}
                     onProjectChange={(value) => changeReportFilter("project_id", value)}
@@ -769,9 +842,9 @@ export function App() {
                 onChange={changeStatsTab}
               />
               {statsTab === "usage" ? (
-                <UsagePage days={days} reload={tick} noCache={noCache} query={query} onQuery={changeQuery} onNavigate={goto} projectId={projectId} squadId={squadId} squadName={(reportFilterOptions?.squads || []).find((s) => s.id === squadId)?.name || ""} />
+                <UsagePage days={days} reload={tick} noCache={noCache} query={query} onQuery={changeQuery} onNavigate={goto} projectId={projectId} squadId={squadId} workspaceId={workspaceId} squadName={(reportFilterOptions?.squads || []).find((s) => s.id === squadId)?.name || ""} />
               ) : (
-                <ErrorsPage days={days} reload={tick} noCache={noCache} onNavigate={goto} projectId={projectId} squadId={squadId} />
+                <ErrorsPage days={days} reload={tick} noCache={noCache} onNavigate={goto} projectId={projectId} squadId={squadId} workspaceId={workspaceId} />
               )}
             </div>
           ) : null}

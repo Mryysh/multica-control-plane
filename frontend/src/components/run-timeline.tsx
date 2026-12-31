@@ -2,6 +2,7 @@ import { useState } from "react";
 import { buildRunTimeline, type RunTimelineBar } from "../lib/run-timeline";
 import { fmtDur, fmtNum, fmtUsd } from "../lib/format";
 import type { TaskRun } from "../lib/types";
+import { ChartLegend } from "./chart-legend";
 import { cn } from "./ui";
 import { t } from "../i18n";
 
@@ -34,14 +35,6 @@ export function RunTimeline({ runs, onSelect }: { runs: TaskRun[]; onSelect?: (r
         <div>
           <h3 className="text-label font-medium">{t("运行时间线")}</h3>
           <p className="text-caption text-muted-foreground">{t("按智能体分行，横轴为时间，条宽为运行时长；共 {n} 次运行。", { n: timeline.totalRuns })}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3 text-caption text-muted-foreground">
-          {[["completed", t("完成")], ["failed", t("失败")], ["cancelled", t("取消")]].map(([status, label]) => (
-            <span key={status} className="inline-flex items-center gap-1.5">
-              <span className="size-2 rounded-sm" style={{ background: barColor(status) }} />
-              {label}
-            </span>
-          ))}
         </div>
       </div>
       <div className="overflow-x-auto">
@@ -125,6 +118,13 @@ export function RunTimeline({ runs, onSelect }: { runs: TaskRun[]; onSelect?: (r
           </>
         ) : null}
       </p>
+      <ChartLegend
+        items={[
+          { key: "completed", label: t("完成"), color: "var(--chart-1)" },
+          { key: "failed", label: t("失败"), color: "var(--chart-fail)" },
+          { key: "cancelled", label: t("取消"), color: "var(--muted-foreground)" },
+        ]}
+      />
     </section>
   );
 }

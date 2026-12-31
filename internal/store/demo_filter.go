@@ -46,6 +46,18 @@ var demoProjectWorkspace = map[string]string{
 	"p-3": "示例工作区 B",
 }
 
+var demoWorkspaceNames = map[string]string{
+	"ws-1": "示例工作区 A",
+	"ws-2": "示例工作区 B",
+	"ws-3": "示例工作区 C",
+}
+
+var demoSquadWorkspace = map[string]string{
+	"sq-1": "示例工作区 A",
+	"sq-2": "示例工作区 B",
+	"sq-3": "示例工作区 C",
+}
+
 var demoSquadMembers = map[string][]string{
 	"sq-1": {"a-1", "a-2"},
 	"sq-2": {"a-3"},
@@ -76,6 +88,16 @@ func filterDemoUsage(r UsageReport, f ReportFilter) UsageReport {
 	}
 	if f.SquadID != "" && f.SquadID != StandaloneSquad {
 		f.SquadID = demoInternalSquadID(f.SquadID)
+	}
+	if f.WorkspaceID != "" && f.ProjectID == "" && f.SquadID == "" {
+		return filterDemoUsageByWorkspace(r, f.WorkspaceID)
+	}
+	if f.WorkspaceID != "" {
+		wsName := demoWorkspaceNames[f.WorkspaceID]
+		if wsName == "" || (f.ProjectID != "" && demoProjectWorkspace[f.ProjectID] != wsName) ||
+			(f.SquadID != "" && f.SquadID != StandaloneSquad && demoSquadWorkspace[f.SquadID] != wsName) {
+			return emptyDemoUsage(r)
+		}
 	}
 	origProject := r.ByProject
 	origSquad := r.BySquad
@@ -217,6 +239,107 @@ func filterDemoUsage(r UsageReport, f ReportFilter) UsageReport {
 		}
 	}
 	return r
+}
+
+// filterDemoUsageByWorkspace 让演示数据的工作区作用域可验收：KPI、趋势与维度表都收敛到所选工作区。
+func filterDemoUsageByWorkspace(r UsageReport, workspaceID string) UsageReport {
+	var scope NamedUsage
+	found := false
+	for _, row := range r.ByWorkspace {
+		if row.ID == workspaceID {
+			scope = row
+			found = true
+			break
+		}
+	}
+	if !found {
+		return emptyDemoUsage(r)
+	}
+	wsName := scope.Name
+	r.ByWorkspace = []NamedUsage{scope}
+	filterByWorkspace := func(rows []NamedUsage) []NamedUsage {
+		out := make([]NamedUsage, 0)
+		for _, row := range rows {
+			if row.Workspace == wsName {
+				out = append(out, row)
+			}
+		}
+		return out
+	}
+	r.ByAgent = filterByWorkspace(r.ByAgent)
+	r.ByRuntime = filterByWorkspace(r.ByRuntime)
+	tasks := make([]TaskUsageRow, 0)
+	for _, row := range r.ByTask {
+		if row.Workspace == wsName {
+			tasks = append(tasks, row)
+		}
+	}
+	r.ByTask = tasks
+	members := make([]SquadMemberUsage, 0)
+	for _, row := range r.SquadMembers {
+		if row.Workspace == wsName {
+			members = append(members, row)
+		}
+	}
+	r.SquadMembers = members
+	projects := make([]NamedUsage, 0)
+	for _, row := range r.ByProject {
+		if demoProjectWorkspace[row.ID] == wsName {
+			projects = append(projects, row)
+		}
+	}
+	r.ByProject = projects
+	squads := make([]NamedUsage, 0)
+	for _, row := range r.BySquad {
+		if demoSquadWorkspace[row.ID] == wsName {
+			squads = append(squads, row)
+		}
+	}
+	r.BySquad = squads
+	totalBefore := r.Totals.TotalTokens
+	ratio := 0.0
+	if totalBefore > 0 {
+		ratio = float64(scope.TotalTokens) / float64(totalBefore)
+	}
+	r.Totals = scaleUsageTotals(r.Totals, ratio)
+	r.Totals.TotalTokens = scope.TotalTokens
+	r.Totals.CostUSD = scope.CostUSD
+	r.Totals.RunSeconds = scope.RunSeconds
+	r.Totals.Tasks = scope.Tasks
+	r.Totals.FailedTasks = scope.FailedTasks
+	r.Totals.CancelledTasks = scope.CancelledTasks
+	r.Totals.TasksWithoutUsage = scope.TasksWithoutUsage
+	if r.Previous != nil {
+		prev := scaleUsageTotals(*r.Previous, ratio)
+		r.Previous = &prev
+	}
+	daily := make([]DailyUsage, 0, len(r.Daily))
+	for _, d := range r.Daily {
+		daily = append(daily, scaleDailyUsage(d, ratio))
+	}
+	r.Daily = daily
+	r.ByUser = scaleNamedUsageRows(r.ByUser, ratio)
+	r.ByModel = scaleNamedUsageRows(r.ByModel, ratio)
+	r.ByProvider = scaleNamedUsageRows(r.ByProvider, ratio)
+	return r
+}
+
+func scaleNamedUsageRows(rows []NamedUsage, ratio float64) []NamedUsage {
+	if ratio < 0 {
+		ratio = 0
+	}
+	out := make([]NamedUsage, 0, len(rows))
+	for _, row := range rows {
+		row.TotalTokens = int64(float64(row.TotalTokens) * ratio)
+		row.CostUSD *= ratio
+		row.RunSeconds = int64(float64(row.RunSeconds) * ratio)
+		row.Tasks = int64(float64(row.Tasks) * ratio)
+		row.CancelledTasks = int64(float64(row.CancelledTasks) * ratio)
+		row.FailedTasks = int64(float64(row.FailedTasks) * ratio)
+		row.TasksWithoutUsage = int64(float64(row.TasksWithoutUsage) * ratio)
+		out = append(out, row)
+	}
+	return out
 }
 
 func demoScopeAgentRow(rows []NamedUsage, id string) (NamedUsage, bool) {

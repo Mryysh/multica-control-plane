@@ -59,7 +59,7 @@ func (p *Postgres) Errors(ctx context.Context, days int, filter ReportFilter) (E
 // 用来做失败率的分母；失败但没写原因的老记录折成 unclassified，不会被当成成功。
 func (p *Postgres) failureDailyRows(ctx context.Context, days int, filter ReportFilter) ([]failureBucket, error) {
 	b := newFilterArgs(cutoff(days))
-	cond := b.projectCond("i", filter) + b.squadCond("atq", filter)
+	cond := b.projectCond("i", filter) + b.workspaceCond("i", "atq", filter) + b.squadCond("atq", filter)
 	rows, err := p.pool.Query(ctx, `
 SELECT
   (atq.completed_at AT TIME ZONE 'Asia/Shanghai')::date::text,
@@ -93,7 +93,7 @@ ORDER BY 1`, b.args...)
 
 func (p *Postgres) failureAgentRows(ctx context.Context, days int, filter ReportFilter) ([]agentFailureBucket, error) {
 	b := newFilterArgs(cutoff(days))
-	cond := b.projectCond("i", filter) + b.squadCond("atq", filter)
+	cond := b.projectCond("i", filter) + b.workspaceCond("i", "atq", filter) + b.squadCond("atq", filter)
 	rows, err := p.pool.Query(ctx, `
 SELECT
   COALESCE(a.id::text, atq.agent_id::text),
@@ -131,6 +131,7 @@ GROUP BY 1, 2, 3, 4`, b.args...)
 func (p *Postgres) failureSquadRows(ctx context.Context, days int, filter ReportFilter) ([]squadFailureBucket, error) {
 	b := newFilterArgs(cutoff(days))
 	projectCond := b.projectCond("i", filter)
+	workspaceCond := b.workspaceCond("i", "atq", filter)
 	squadCond := b.squadCond("atq", filter)
 	for _, expr := range []string{"COALESCE(atq.usage_squad_id, atq.squad_id)", "atq.squad_id"} {
 		rows, err := p.pool.Query(ctx, `
@@ -150,7 +151,7 @@ LEFT JOIN workspace w ON w.id = s.workspace_id
 LEFT JOIN issue i ON i.id = atq.issue_id
 WHERE atq.status IN ('completed', 'failed')
   AND atq.completed_at IS NOT NULL
-  AND atq.completed_at >= $1::timestamptz`+projectCond+squadCond+`
+  AND atq.completed_at >= $1::timestamptz`+projectCond+workspaceCond+squadCond+`
 GROUP BY 1, 2, 3, 4`, b.args...)
 		if err != nil {
 			if isMissingRelationOrColumn(err) {

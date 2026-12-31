@@ -28,7 +28,6 @@ const messages: Record<string, string> = {
   "打开导航": "Open navigation",
   "演示用户": "Demo user",
   "数据更新时间": "Data updated at",
-  "数据截至 {time}": "Data as of {time}",
   "清除项目和归属筛选": "Clear project and squad filters",
   "清除筛选": "Clear filters",
   "自动刷新": "Auto refresh",
@@ -83,6 +82,8 @@ const messages: Record<string, string> = {
   "{n} 分钟": "{n}m",
   "{count} 个模型没有维护价格 · {tokens} Token 未计入费用（{share}）": "Unpriced models: {count} · {tokens} tokens excluded from cost ({share})",
   "{count} 个模型没有维护价格 · {tokens} Token 未计入费用": "Unpriced models: {count} · {tokens} tokens excluded from cost",
+  "{tz} · 更新于 {time}": "{tz} · Updated {time}",
+  "清除工作区筛选": "Clear workspace filter",
 };
 
 export default messages;

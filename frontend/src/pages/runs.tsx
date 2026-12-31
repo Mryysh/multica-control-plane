@@ -10,6 +10,7 @@ import { useLoad } from "../lib/useLoad";
 import { StatusPill } from "../components/blocks";
 import { Button } from "../components/button";
 import { CHART_AXIS, CHART_BAR_RADIUS, CHART_GRID, axisTicks } from "../components/chart-style";
+import { ChartLegend, ChartMeta } from "../components/chart-legend";
 import { Heading } from "../components/field";
 import { RunTimeline } from "../components/run-timeline";
 import { Modal } from "../components/console";
@@ -297,7 +298,7 @@ function RunCostTooltip({
   );
 }
 
-function RunCostChart({ runs }: { runs: TaskRun[] }) {
+function RunCostChart({ runs, days }: { runs: TaskRun[]; days: number }) {
   const [view, setView] = useState<CostView>("runs");
   const [groupBy, setGroupBy] = useState<RunGroupBy>("type");
   const points = buildRunCostSeries(runs);
@@ -313,7 +314,7 @@ function RunCostChart({ runs }: { runs: TaskRun[] }) {
       <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="text-label font-medium">{t("费用走势")}</h3>
-          <p className="text-caption text-muted-foreground">{t("按运行开始顺序汇总，未上报用量的运行按 0 计。")}</p>
+          <p className="text-caption text-muted-foreground">{t("近 {days} 天 · 按运行开始顺序汇总，未上报用量的运行按 0 计。", { days })}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {view === "runs" ? <Seg value={groupBy} onChange={setGroupBy} options={RUN_GROUP_OPTIONS} /> : null}
@@ -322,22 +323,6 @@ function RunCostChart({ runs }: { runs: TaskRun[] }) {
       </div>
       {hasCost ? (
         <>
-          <div className="mb-2 flex flex-wrap items-center gap-3 text-caption text-muted-foreground">
-            {view === "runs" ? (
-              series.labels.map((label, index) => (
-                <span key={label} className="inline-flex items-center gap-1.5">
-                  <span className="size-2 rounded-sm" style={{ background: colors[index] }} />
-                  {label}
-                </span>
-              ))
-            ) : (
-              <span className="inline-flex items-center gap-1.5">
-                <span className="size-2 rounded-sm" style={{ background: "var(--chart-1)" }} />
-                {t("累计费用")}
-              </span>
-            )}
-            <span className="ml-auto">{t("共 {n} 次运行", { n: points.length })}</span>
-          </div>
           <div className="h-52 min-w-0" role="img" aria-label={view === "runs" ? t("每次运行费用柱状图") : t("累计费用趋势图")}>
             <ResponsiveContainer width="100%" height="100%">
               {view === "runs" ? (
@@ -394,6 +379,10 @@ function RunCostChart({ runs }: { runs: TaskRun[] }) {
               )}
             </ResponsiveContainer>
           </div>
+          {view === "runs" && series.labels.length > 1 ? (
+            <ChartLegend items={series.labels.map((label, index) => ({ key: label, label, color: colors[index] }))} />
+          ) : null}
+          <ChartMeta>{t("共 {n} 次运行", { n: points.length })}</ChartMeta>
         </>
       ) : (
         <p className="py-8 text-center text-caption text-muted-foreground">{t("当前运行尚未产生费用数据。")}</p>
@@ -461,7 +450,7 @@ function RunDetailModal({ issue, days, onClose }: { issue: RunIssueRow; days: nu
                 {t("没有维护价格的模型：{models}；Token 已计入，费用未计入。", { models: data.totals.unpriced_models.join(t("、")) })}
               </p>
             ) : null}
-            <RunCostChart runs={data.runs || []} />
+            <RunCostChart runs={data.runs || []} days={days} />
             <RunTimeline runs={data.runs || []} onSelect={(id) => setOpenRun(id)} />
             <RunHistory data={data} openRun={openRun} setOpenRun={setOpenRun} />
           </>

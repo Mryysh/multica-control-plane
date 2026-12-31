@@ -6,7 +6,7 @@ import { getJSON } from "../lib/api";
 import { fmtNum } from "../lib/format";
 import type { IssueProgress, Overview, UsageReport } from "../lib/types";
 import { useLoad } from "../lib/useLoad";
-import { AttentionNote, RuntimeFleetCard, StatsKpis, StatsRank } from "../components/stats";
+import { AttentionNote, RuntimeFleetCard, StatsKpis } from "../components/stats";
 import { Button } from "../components/button";
 import { Heading } from "../components/field";
 import { SummaryBar, SummaryHero, SummaryLegend, SummaryTile, SummaryTiles, type SummaryLegendItem } from "../components/summary";
@@ -34,7 +34,7 @@ function TaskSummary({
   const legend: SummaryLegendItem[] = [
     { key: "completed", label: t("已完成"), value: fmtNum(progress.completed), swatch: "bg-info" },
     { key: "started", label: t("进行中"), value: fmtNum(progress.started), swatch: "bg-warning" },
-    { key: "unstarted", label: t("未开始"), value: fmtNum(progress.unstarted), swatch: "bg-muted-foreground/40" },
+    { key: "unstarted", label: t("未开始"), value: fmtNum(progress.unstarted), swatch: "bg-muted" },
   ];
   if (progress.cancelled > 0) {
     legend.push({ key: "cancelled", label: t("已取消"), value: fmtNum(progress.cancelled), swatch: "bg-muted-foreground/20" });
@@ -115,7 +115,7 @@ export function OverviewPage({ days, reload, noCache, onNavigate }: PageProps) {
           <Card
             title={<Heading>{t("任务进度")}</Heading>}
             extra={
-              <Button variant="primary" size="md" onClick={() => onNavigate("projects")}>
+              <Button variant="outline" size="md" onClick={() => onNavigate("projects")}>
                 {t("按项目查看")}
               </Button>
             }
@@ -131,7 +131,6 @@ export function OverviewPage({ days, reload, noCache, onNavigate }: PageProps) {
         ) : null}
         <RuntimeFleetCard u={u} onNavigate={onNavigate} />
       </div>
-      <StatsRank u={u} onNavigate={onNavigate} />
     </div>
   );
 }

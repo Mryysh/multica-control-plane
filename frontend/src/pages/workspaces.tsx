@@ -25,7 +25,7 @@ export function WorkspacesPage({ days, reload, noCache, onNavigate, query, onQue
     { key: "slug", label: t("标识"), width: "17.7%", cell: (w) => <span className="font-mono">{w.slug}</span> },
     {
       key: "issue_count",
-      label: t("任务"),
+      label: t("任务总数"),
       width: "13%",
       align: "right",
       cell: (w) => (
@@ -37,7 +37,7 @@ export function WorkspacesPage({ days, reload, noCache, onNavigate, query, onQue
     },
     {
       key: "recent_runs",
-      label: t("运行"),
+      label: t("近 {days} 天运行", { days }),
       width: "12%",
       align: "right",
       cell: (w) => (
@@ -76,6 +76,7 @@ export function WorkspacesPage({ days, reload, noCache, onNavigate, query, onQue
       </KpiStrip>
       <TableCard
         title={<Heading>{t("工作区列表")}</Heading>}
+        extra={<span className="text-caption text-muted-foreground">{t("点击工作区查看该工作区的统计")}</span>}
         toolbar={
           <SearchBox
             value={q}
@@ -89,11 +90,11 @@ export function WorkspacesPage({ days, reload, noCache, onNavigate, query, onQue
         <PagedTable
           rows={filtered}
           cols={cols}
-          // 跳到统计页时同时切到「按工作区」分类并按名称搜索，否则默认按成员搜不到这一行。
-          onRow={(w) => onNavigate("stats", w.name, "usage", { dim: "workspace" })}
+          // 点击进入该工作区作用域的统计页：KPI、趋势与错误页签都只统计该工作区。
+          onRow={(w) => onNavigate("stats", "", "usage", { workspace_id: w.id })}
           rowActions={(w) => [{ label: t("复制工作区编号"), value: w.id }, { label: t("复制工作区标识"), value: w.slug }]}
           exportName={t("工作区")}
-          csvHeaders={[t("工作区"), t("标识"), t("任务"), t("时间范围内新建"), t("运行"), t("项目"), t("智能体"), t("成员"), t("最近运行"), t("状态")]}
+          csvHeaders={[t("工作区"), t("标识"), t("任务总数"), t("时间范围内新建"), t("近 {days} 天运行", { days }), t("项目"), t("智能体"), t("成员"), t("最近运行"), t("状态")]}
           csv={(w) => [w.name, w.slug, w.issue_count, w.recent_issues, w.recent_runs, w.project_count, w.agent_count, w.member_count, w.last_task_at || "", w.active ? t("活跃") : t("静默")]}
         />
       </TableCard>

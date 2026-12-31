@@ -13,14 +13,14 @@ describe("i18n", () => {
   it("supports Chinese source strings, placeholders and English dictionary", () => {
     expect(getLocale()).toBe("zh-CN");
     expect(t("总览")).toBe("总览");
-    expect(t("数据截至 {time}", { time: "17:02" })).toBe("数据截至 17:02");
+    expect(t("{tz} · 更新于 {time}", { tz: "GMT+8", time: "17:02" })).toBe("GMT+8 · 更新于 17:02");
     expect(LOCALE_OPTIONS.map((item) => item.value)).toEqual(["zh-CN", "en"]);
 
     setLocale("en");
     expect(getLocale()).toBe("en");
     expect(document.documentElement.lang).toBe("en");
     expect(t("总览")).toBe("Overview");
-    expect(t("数据截至 {time}", { time: "17:02" })).toBe("Data as of 17:02");
+    expect(t("{tz} · 更新于 {time}", { tz: "GMT+8", time: "17:02" })).toBe("GMT+8 · Updated 17:02");
     expect(t("missing.message")).toBe("missing.message");
   });
 

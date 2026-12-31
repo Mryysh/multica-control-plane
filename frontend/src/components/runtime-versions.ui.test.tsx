@@ -100,7 +100,7 @@ describe("版本分布卡交互", () => {
     expect(screen.getByText("在用 1 / 共 1 台")).toBeTruthy();
     // 工具版本不画每日记录图，时间窗口 Seg 不出现。
     expect(screen.queryByRole("button", { name: "近 30 天" })).toBeNull();
-    expect(screen.getByText("1 个工具 · 1 个版本")).toBeTruthy();
+    expect(screen.getByText("1 个工具 · 1 个版本 · 近 30 天")).toBeTruthy();
   });
 
   it("图表窗口通过受控回调切换，默认高亮由页面传入", () => {
@@ -124,7 +124,7 @@ describe("版本分布卡交互", () => {
     expect(onWinChange).toHaveBeenCalledWith("7");
   });
 
-  it("分析卡含当前版本情况行、无卡中卡，卡头只标数量、窗口不重复出现", () => {
+  it("分析卡含当前版本情况行、无卡中卡，卡头显示版本数与当前窗口且与窗口切换一致", () => {
     const { container } = render(
       <RuntimeAnalysisCard
         list={list}
@@ -141,7 +141,7 @@ describe("版本分布卡交互", () => {
     );
     expect(screen.getByText("当前版本情况")).toBeTruthy();
     expect(container.querySelector(".rounded-xl")).toBeNull();
-    expect(screen.getByText("1 个版本")).toBeTruthy();
+    expect(screen.getByText("1 个版本 · 近 30 天")).toBeTruthy();
     // 窗口 Seg 只在视图工具栏出现一次，卡头不再重复「近 30 天」。
     expect(screen.getAllByText("近 30 天")).toHaveLength(1);
     expect(screen.getByRole("button", { name: "运行时分布" })).toBeTruthy();

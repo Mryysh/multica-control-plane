@@ -219,6 +219,7 @@ const messages: Record<string, string> = {
   "采用 {key}": "Use {key}",
   "预览失败：{error}": "Preview failed: {error}",
   "（空名称）": "(empty name)",
+  "近 {days} 天 · {n} 个版本": "Last {days} days · {n} versions",
 };
 
 export default messages;

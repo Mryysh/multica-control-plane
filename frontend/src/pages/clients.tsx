@@ -43,6 +43,7 @@ import { TableCard } from "../components/section";
 import { PagedTable, type Col } from "../components/table";
 import { Card, EmptyState, ErrorState, Kpi, KpiStrip, LoadingBar, SearchBox, Seg, Skeleton } from "../components/ui";
 import { CHART_AXIS, CHART_BAR_RADIUS, CHART_GRID, CHART_TOOLTIP, axisTicks } from "../components/chart-style";
+import { ChartLegend, ChartMeta, ChartWindow } from "../components/chart-legend";
 import type { PageProps, SearchProps } from "./page-props";
 
 const LIST_SEP = getLocale() === "en" ? ", " : "、";
@@ -497,25 +498,6 @@ function ClientActivityChart({ daily, days }: { daily: ClientUsageDay[]; days: n
   const avg = avgDailyUsers(daily, days);
   return (
     <>
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-caption text-muted-foreground">
-        <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-          {CLIENT_MIX.map((m) => (
-            <span key={m.key} className="inline-flex items-center gap-1.5">
-              <span className="size-2 shrink-0 rounded-sm" style={{ background: m.color }} aria-hidden="true" />
-              {m.label}
-            </span>
-          ))}
-        </div>
-        <span>
-          {peak.users > 0
-            ? t("日均 {avg} 人 · 峰值 {users} 人（{date}）", {
-                avg: formatAvg(avg),
-                users: fmtNum(peak.users),
-                date: fmtAxisDate(peak.date),
-              })
-            : t("日均 {avg} 人", { avg: formatAvg(avg) })}
-        </span>
-      </div>
       <div className="h-48" role="img" aria-label={t("每日活跃成员构成堆叠柱")}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={rows} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
@@ -559,6 +541,16 @@ function ClientActivityChart({ daily, days }: { daily: ClientUsageDay[]; days: n
           </BarChart>
         </ResponsiveContainer>
       </div>
+      <ChartLegend items={CLIENT_MIX.map((m) => ({ key: m.key, label: m.label, color: m.color }))} />
+      <ChartMeta>
+        {peak.users > 0
+          ? t("日均 {avg} 人 · 峰值 {users} 人（{date}）", {
+              avg: formatAvg(avg),
+              users: fmtNum(peak.users),
+              date: fmtAxisDate(peak.date),
+            })
+          : t("日均 {avg} 人", { avg: formatAvg(avg) })}
+      </ChartMeta>
       <p className="mt-2 text-caption text-muted-foreground">
         {t("每根柱子按人分成三类：仅 Web、双端（Web 和桌面端都用）、仅桌面端，三类人数相加就是活跃成员。")}
       </p>
@@ -802,9 +794,11 @@ export function ClientsPage({ days, reload, noCache, query, onQuery }: PageProps
           <Card
             title={<Heading>{t("客户端分析")}</Heading>}
             extra={
-              <span className="text-caption text-muted-foreground">
-                {analysisView === "version" ? t("{n} 个版本", { n: fmtNum(versionRows.length) }) : t("近 {days} 天", { days })}
-              </span>
+              <ChartWindow>
+                {analysisView === "version"
+                  ? t("近 {days} 天 · {n} 个版本", { days, n: fmtNum(versionRows.length) })
+                  : t("近 {days} 天", { days })}
+              </ChartWindow>
             }
           >
             <Seg<ClientAnalysisView> value={analysisView} onChange={setAnalysisView} options={CLIENT_ANALYSIS_OPTIONS} />

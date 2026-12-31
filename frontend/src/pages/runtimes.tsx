@@ -1,6 +1,7 @@
 // 运行时：执行智能体的本地 / 云端进程。列表给出状态与窗口内用量，
 // 点开一行看这台机器在何时消耗、花在哪些智能体和模型上（对齐 Multica 运行时详情）。
 import { axisTicks } from "../components/chart-style";
+import { ChartLegend, ChartWindow } from "../components/chart-legend";
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -184,7 +185,7 @@ export function RuntimesPage({ days, reload, noCache, query, onQuery }: PageProp
         offline={sum.offline}
         local={sum.local}
         cloud={(sum.cloud || 0) + (sum.cloud_service || 0)}
-        tail={<Kpi label={t("近 {days} 天运行", { days })} value={fmtNum(sum.active)} />}
+        tail={<Kpi label={t("活跃运行时")} value={fmtNum(sum.active)} hint={t("近 {days} 天有运行", { days })} />}
       />
       <RuntimeAnalysisCard
         list={data}
@@ -271,8 +272,14 @@ function RuntimeDetailPanel({ id, days }: { id: string; days: number }) {
   if (!data) return <Skeleton cards={0} />;
   const agents = [...(data.by_agent || [])].sort((a, b) => b.cost_usd - a.cost_usd);
   const models = [...(data.by_model || [])].sort((a, b) => b.cost_usd - a.cost_usd);
-  // 环比：上一窗口费用为 0 时不显示（上游 pctChange 在 previous <= 0 时返回 null）。
+  // 环比对齐 Multica 运行时详情：无箭头，上涨警示色、下降成功色、持平中性；上一窗口为 0 时不显示。
   const delta = data.prev_cost_usd > 0 ? Math.round(((data.cost_usd - data.prev_cost_usd) / data.prev_cost_usd) * 100) : null;
+  const deltaHint =
+    delta == null ? null : (
+      <span className={delta > 0 ? "text-warning-strong" : delta < 0 ? "text-success" : undefined}>
+        {t("{delta}% 对比上期", { delta: (delta > 0 ? "+" : "") + delta })}
+      </span>
+    );
   const inputTokens = (data.daily || []).reduce((n, d) => n + d.input_tokens, 0);
   const outputTokens = (data.daily || []).reduce((n, d) => n + d.output_tokens, 0);
   const cacheReadTokens = (data.daily || []).reduce((n, d) => n + d.cache_read_tokens, 0);
@@ -293,18 +300,18 @@ function RuntimeDetailPanel({ id, days }: { id: string; days: number }) {
     <div className="space-y-4">
       <KpiStrip cols={3}>
         <Kpi
-          label={t("费用 · 近 {days} 天", { days })}
+          label={t("费用 · {days} 天", { days })}
           value={floorText(fmtUsd(data.cost_usd), data.tasks_without_usage)}
           hint={
             data.tasks_without_usage
               ? t("{n} 次运行未上报用量", { n: fmtNum(data.tasks_without_usage) })
               : delta == null
                 ? t("按所选时间范围估算")
-                : t("{delta}% 对比上期", { delta: (delta > 0 ? "+" : "") + delta })
+                : deltaHint
           }
         />
         <Kpi
-          label={t("缓存节省 · 近 {days} 天", { days })}
+          label={t("缓存节省 · {days} 天", { days })}
           value={fmtUsd(data.cache_savings_usd)}
           hint={t("命中率 {rate} · 读取 {tokens}", {
             rate: fmtHitRate(data.cache_hit_rate),
@@ -312,7 +319,7 @@ function RuntimeDetailPanel({ id, days }: { id: string; days: number }) {
           })}
         />
         <Kpi
-          label={t("Token · 近 {days} 天", { days })}
+          label={t("Token · {days} 天", { days })}
           value={floorText(fmtNum(data.total_tokens), data.tasks_without_usage)}
           hint={t("输入 {input} · 输出 {output}", {
             input: fmtNum(inputTokens),
@@ -515,22 +522,17 @@ function RuntimeChart({ daily, hours, heat, days }: { daily: DailyUsage[]; hours
         <Button variant={showHeat ? "primary" : "outline"} size="md" aria-pressed={showHeat} onClick={() => setShowHeat((v) => !v)}>
           {t("热力图")}
         </Button>
+        <span className="ml-auto">
+          <ChartWindow>{showHeat ? t("固定近 26 周") : t("近 {days} 天", { days })}</ChartWindow>
+        </span>
       </div>
       {showHeat ? (
         <>
-          <p className="text-caption text-muted-foreground">{t("固定展示近 26 周每日费用")}</p>
+          <p className="text-caption text-muted-foreground">{t("固定展示近 26 周每日费用，不随页头时间范围变化")}</p>
           <Heatmap cells={heat} />
         </>
       ) : (
         <>
-          <div className="flex flex-wrap gap-3 text-caption text-muted-foreground">
-            {segments.map((s) => (
-              <span key={s.key} className="inline-flex items-center gap-1.5">
-                <span className="size-2 rounded-sm" style={{ background: s.color }} />
-                {s.label}
-              </span>
-            ))}
-          </div>
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={rows} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
@@ -577,6 +579,9 @@ function RuntimeChart({ daily, hours, heat, days }: { daily: DailyUsage[]; hours
               </BarChart>
             </ResponsiveContainer>
           </div>
+          {segments.length > 1 ? (
+            <ChartLegend items={segments.map((s) => ({ key: s.key, label: s.label, color: s.color }))} />
+          ) : null}
         </>
       )}
     </div>

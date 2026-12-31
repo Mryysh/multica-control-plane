@@ -8,6 +8,7 @@ import { t } from "../i18n";
 import { fmtAxisDate, fmtNum } from "../lib/format";
 import type { DaemonVersionCurrent, DaemonVersionTimeline, RuntimeList, RuntimeRow, UsageReport } from "../lib/types";
 import { CHART_AXIS, CHART_BAR_RADIUS, CHART_GRID, CHART_TOOLTIP, axisTicks } from "./chart-style";
+import { ChartLegend, ChartMeta, ChartWindow } from "./chart-legend";
 import { Heading } from "./field";
 import { RuntimeFleetPanels } from "./stats";
 import { Card, EmptyState, Seg } from "./ui";
@@ -80,16 +81,16 @@ export function RuntimeAnalysisCard({
     <Card
       title={<Heading>{t("版本与运行分布")}</Heading>}
       extra={
-        <span className="text-caption text-muted-foreground">
+        <ChartWindow>
           {analysis === "version"
             ? view === "daemon"
-              ? t("{n} 个版本", { n: fmtNum(currentRows.length) })
-              : t("{tools} 个工具 · {versions} 个版本", {
+              ? t("{n} 个版本 · 近 {days} 天", { n: fmtNum(currentRows.length), days: win })
+              : t("{tools} 个工具 · {versions} 个版本 · 近 30 天", {
                   tools: fmtNum(allGroups.length),
                   versions: fmtNum(toolVersionCount),
                 })
             : t("近 {days} 天", { days })}
-        </span>
+        </ChartWindow>
       }
     >
       <Seg
@@ -255,18 +256,14 @@ export function RuntimeAnalysisCard({
               </ul>
             </>
           )}
-          {/* 工具视图的图例：色块直接对应条上的颜色。守护进程视图的图例由图表自带。 */}
+          {/* 工具视图的图例与所有图表统一放在下方居中；在用口径固定为近 30 天。 */}
           {view === "tool" && allGroups.length > 0 ? (
-            <ul className="mt-3 flex flex-wrap items-center justify-center gap-4 text-caption text-muted-foreground">
-              <li className="inline-flex items-center gap-2">
-                <span className="size-2 shrink-0 rounded-sm" style={{ background: "var(--chart-1)" }} aria-hidden="true" />
-                {t("在用")}
-              </li>
-              <li className="inline-flex items-center gap-2">
-                <span className="size-2 shrink-0 rounded-sm" style={{ background: "var(--chart-1)", opacity: 0.3 }} aria-hidden="true" />
-                {t("已停用")}
-              </li>
-            </ul>
+            <ChartLegend
+              items={[
+                { key: "active", label: t("在用（近 30 天）"), color: "var(--chart-1)" },
+                { key: "inactive", label: t("已停用（近 30 天）"), color: "var(--chart-1)", opacity: 0.3 },
+              ]}
+            />
           ) : null}
         </div>
       ) : usage ? (
@@ -545,24 +542,24 @@ function DaemonVersionChart({
           </BarChart>
         </ResponsiveContainer>
       </div>
-      {/* 图例按最新在前排列，和柱子自上而下的顺序一致。 */}
-      <ul className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-caption text-muted-foreground">
-        {segments.map((s) => (
-          <li key={s.key} className="inline-flex items-center gap-1.5">
-            <span className="size-2 shrink-0 rounded-sm" style={{ background: s.color }} aria-hidden="true" />
-            <span>{s.other ? t("其他版本（{n} 个）", { n: others }) : s.version}</span>
-          </li>
-        ))}
-      </ul>
+      {/* 图例按最新在前排列，和柱子自上而下的顺序一致；统一放在图下方居中。 */}
+      <ChartLegend
+        items={segments.map((s) => ({
+          key: s.key,
+          label: s.other ? t("其他版本（{n} 个）", { n: others }) : s.version,
+          color: s.color,
+        }))}
+      />
       {series.coveredDays < Number(win) ? (
-        <p className="text-center text-caption text-muted-foreground">
-          {t("自 {date} 起，共 {days} 天", {
-            date: series.firstSnapshotDate ? fmtAxisDate(series.firstSnapshotDate) : "—",
+        <ChartMeta>
+          {t("近 {window} 天已记录 {days} 天（自 {date} 起）", {
+            window: win,
             days: series.coveredDays,
+            date: series.firstSnapshotDate ? fmtAxisDate(series.firstSnapshotDate) : "—",
           })}
-        </p>
+        </ChartMeta>
       ) : null}
-      {differenceNote ? <p className="text-center text-caption text-muted-foreground">{differenceNote}</p> : null}
+      {differenceNote ? <ChartMeta>{differenceNote}</ChartMeta> : null}
     </div>
   );
 }

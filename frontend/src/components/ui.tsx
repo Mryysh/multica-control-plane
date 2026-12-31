@@ -101,7 +101,6 @@ export function Kpi({
   label,
   value,
   hint,
-  delta,
   tone,
   spark,
   onClick,
@@ -111,7 +110,6 @@ export function Kpi({
   label: ReactNode;
   value: string;
   hint?: ReactNode;
-  delta?: ReactNode;
   /** 窄卡（半宽卡里并排 4 格）降一档字号（20px），并配合 KpiStrip dense 使用。 */
   compact?: boolean;
   /** 标签前的小色点，用于区分同组指标的性质（在线/离线、本地/云）。 */
@@ -133,13 +131,7 @@ export function Kpi({
         {tone ? <span className={`size-1.5 shrink-0 rounded-full ${KPI_DOT[tone]}`} /> : null}
         {label}
       </div>
-      {/* gap-x-1：数值与环比的水平间距 4px，读作「数值 + 变化」而不是两个数字；
-          用 token 自带行高（28px 字号 / 36px 行高）而不是 leading-none，数字上下不贴边。 */}
-      {/* flex-wrap：极端长数值 + 环比放不下一行时让环比折到下一行，不挤出卡片。 */}
-      <div className="flex min-w-0 flex-wrap items-baseline gap-x-1 gap-y-0">
-        <div className={cn(compact ? "text-title leading-7" : "text-kpi", "font-semibold tracking-tight tabular-nums")}>{value}</div>
-        {delta ? <span className="shrink-0 text-caption tabular-nums">{delta}</span> : null}
-      </div>
+      <div className={cn(compact ? "text-title leading-7" : "text-kpi", "min-w-0 font-semibold tracking-tight tabular-nums")}>{value}</div>
       {/* 副文案不固定高度：min-h-[32px] 会让只有一行的格多出 16px 空白。
           带内等高已由 grid 的 items-stretch 保证。 */}
       {hint ? (
@@ -167,26 +159,6 @@ export function Kpi({
     );
   }
   return <div className={className}>{content}</div>;
-}
-
-/**
- * 环比：与上一个等长窗口比。上期为 0 时无可比性，不显示。
- *
- * `inverse` 用于「越高越差」的指标（耗时、失败率、成本）：上升标红、下降标绿。
- * 颜色不能是唯一编码，所以始终配箭头——灰度打印和色盲用户靠箭头判断方向。
- */
-export function Delta({ now, prev, inverse = false }: { now: number; prev?: number | null; inverse?: boolean }) {
-  if (prev == null || prev === 0) return null;
-  const pct = ((now - prev) / prev) * 100;
-  const up = pct >= 0;
-  const good = inverse ? !up : up;
-  const abs = Math.abs(pct);
-  return (
-    <span className={good ? "text-success" : "text-destructive"}>
-      {up ? "↑" : "↓"}
-      {abs >= 9.95 ? abs.toFixed(0) : abs.toFixed(1)}%
-    </span>
-  );
 }
 
 /**
