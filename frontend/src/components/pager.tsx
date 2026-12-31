@@ -63,7 +63,7 @@ export function Pager({
       <span>{t("共 {total} 条数据", { total: fmtNum(total) })}</span>
       <div className="flex flex-wrap items-center gap-2">
         {onExport ? (
-          <Button variant="primary" size="md" onClick={onExport}>
+          <Button variant="outline" size="md" onClick={onExport}>
             <Download className="size-3.5" />
             {t("导出 CSV")}
           </Button>

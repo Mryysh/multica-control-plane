@@ -11,6 +11,17 @@
 5. 主操作唯一：每屏保留一个 `primary` 操作，其余使用 `outline` 或 `ghost`。
 6. 边界一致：卡片使用底色与细描边，不使用阴影；卡内表格使用圆角边框容器与行线。
 
+## 设计语言：静默信号（Quiet Signal）
+
+面向只读治理与可观测场景的 Operate 模式：克制、证据先行，让数字与状态成为视觉焦点。以 Multica 的 token 与中文术语为根，方法来源只借规则、不照搬品牌外观：taste-skill（Dashboard 任务优先、数据图与反模板禁令）、awesome-design-md（表面阶梯、1px 发丝边界、单一强调色）、ui-ux-pro-max-skill（App Shell 与可访问性检查）、impeccable（Operate 模式、状态完整、反 AI slop）。
+
+- **证据优先**：每个 KPI 与图表都要有口径、分母或时间范围；筛选、页签、下钻状态写入 URL；告警只在有真实异常时出现并直接跳到处理页。
+- **静默表面，单一信号色**：壳层与卡片保持中性表面与发丝边界（`surface-border`，无卡片阴影）；品牌蓝只用于焦点环、侧栏激活条 / 激活图标、页签下划线与主图表序列；语义色只表达状态。主操作保持近黑实心，品牌蓝不做大面积填充。
+- **精确排版**：系统字体栈保证中英混排一致；字重上限 600；数值、日期与比例使用 `tabular-nums`；`text-caption` / `text-micro` 仅用于元信息与表头，正文用 `text-label` / `text-body`。
+- **克制动效**：只保留状态反馈（150–200ms），图表不做入场动画；`prefers-reduced-motion` 下直接到终态，加载条保留静态可见提示。
+- **状态完整**：交互控件具备 default / hover / focus-visible / active / disabled；空态说明原因并给下一步动作，错误态给重试；状态同时用文字或图形表达，不只靠颜色。
+- **组件签名**：`Seg` 是灰轨道上的浅色胶囊（激活态文字加粗、`ring-surface-border`，深色用 `surface-selected`）；`Tabs` 用品牌蓝下划线并支持 `←/→/Home/End`；KPI 走势用低对比微型柱状火花条（末柱强调），不画高饱和折线；告警条用带下划线的文字链，不用一排白按钮。
+
 ## 页面结构与交互
 
 - 页签使用 `Tabs`；异常告警置于 KPI 前，口径说明 `Note` 置于 KPI 后，每页最多一条。
@@ -28,6 +39,10 @@
 - 状态使用语义色并同时提供文字；浅色 `--warning` 仅用于填充与描边，文字使用 `--warning-strong`。
 - 图表：有序量使用 `chart-1..5` 单色相阶梯，无序堆叠使用 `dv-cat-1..10`，「其他」使用 `dv-cat-other`。
 - 摘要卡统一使用 `SummaryHero` → `SummaryBar` → `SummaryLegend` → `SummaryTiles`。
+- 焦点：键盘焦点统一 2px 品牌蓝轮廓、偏移 2px；输入框沿用 `--ring`（指向品牌蓝）的 `focus:ring-2`。
+- 状态色：浅色 `--success` 只用于图标与圆点，文字环比使用 `--success-strong`；危险实心按钮文字使用 `--destructive-foreground`。
+- KPI 走势使用 `Spark` 微型柱状火花条；失败类指标用 `--chart-fail`。`Note` 的 warn 图标使用 `--warning-strong` 满足 3:1 图形对比。
+- 卡片统一 `border-surface-border`；可点击行支持 `Enter` / `Space` 与 `aria-expanded`；`PagedTable` 支持传入带恢复动作的 `empty`。
 
 ## 组件
 
@@ -73,3 +88,6 @@
 - 禁止 Tailwind 调色板颜色、裸 hex 与任意字号；特殊数值须在本文件说明。
 - 交互文案不暴露内部字段名或错误码；空态提供下一步操作。
 - 状态与口径提示放在列头说明或 `Note` 中。
+- 键盘可达：主流程可纯键盘操作，焦点环可见；页签支持方向键；可点行支持 Enter / Space。
+- 界面验收覆盖浅色 / 深色、中文 / English、桌面 / 窄屏；动效需验证 `prefers-reduced-motion`。
+- 新组件或 token 变更同步更新本文件与 `tokens.css` 注释。

@@ -154,7 +154,7 @@ export function Kpi({
           数据点不足 2 个时 Spark 不画，也不留占位。 */}
       {spark && spark.filter((v) => Number.isFinite(v)).length >= 2 ? (
         <div className="mt-auto">
-          <Spark values={spark} />
+          <Spark values={spark} tone={tone === "danger" ? "chart-fail" : "chart-1"} />
         </div>
       ) : null}
     </>
@@ -182,7 +182,10 @@ export function Delta({ now, prev, inverse = false }: { now: number; prev?: numb
   const good = inverse ? !up : up;
   const abs = Math.abs(pct);
   return (
-    <span className={good ? "text-success" : "text-destructive"}>
+    <span
+      className={good ? "text-success-strong" : "text-destructive"}
+      title={t("较上一周期")}
+    >
       {up ? "↑" : "↓"}
       {abs >= 9.95 ? abs.toFixed(0) : abs.toFixed(1)}%
     </span>
@@ -190,35 +193,44 @@ export function Delta({ now, prev, inverse = false }: { now: number; prev?: numb
 }
 
 /**
- * 迷你趋势线（sparkline）：给 KPI 补上「一眼知走势」的一维。
- * 无坐标轴无网格，高度固定 24px——它的作用是形状，不是读数，精确值在 tooltip。
- * 数据少于 2 个点不画（一条线段没有走势可言）。
+ * 微型柱状火花条：给 KPI 补上「一眼知走势」的一维。
+ * 无坐标轴无网格，高度 20px；低对比柱体 + 末柱强调，作用是形状，不是读数。
+ * 数据少于 2 个点不画。
  */
 export function Spark({ values, tone = "chart-1" }: { values: number[]; tone?: "chart-1" | "chart-fail" }) {
   const pts = values.filter((v) => Number.isFinite(v));
   if (pts.length < 2) return null;
   const w = 100;
-  const h = 24;
+  const h = 20;
+  const gap = 1.2;
   const min = Math.min(...pts);
   const max = Math.max(...pts);
   // 全平的时候给一个非零跨度，否则除零得到 NaN。
   const span = max - min || 1;
-  const d = pts
-    .map((v, i) => {
-      const x = (i / (pts.length - 1)) * w;
-      const y = h - ((v - min) / span) * (h - 2) - 1;
-      return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(" ");
+  const barW = Math.max(0.6, (w - gap * (pts.length - 1)) / pts.length);
   return (
     <svg
       viewBox={`0 0 ${w} ${h}`}
       preserveAspectRatio="none"
-      className="h-6 w-full overflow-visible"
+      className="h-5 w-full"
       aria-hidden="true"
       role="img"
     >
-      <path d={d} fill="none" stroke={`var(--${tone})`} strokeWidth="1.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+      {pts.map((v, i) => {
+        const barH = Math.max(1.5, ((v - min) / span) * (h - 2) + 2);
+        const x = i * (barW + gap);
+        return (
+          <rect
+            key={i}
+            x={x.toFixed(2)}
+            y={(h - barH).toFixed(2)}
+            width={barW.toFixed(2)}
+            height={barH.toFixed(2)}
+            fill={`var(--${tone})`}
+            opacity={i === pts.length - 1 ? 0.9 : 0.3}
+          />
+        );
+      })}
     </svg>
   );
 }
@@ -228,7 +240,7 @@ export function LoadingBar({ active }: { active: boolean }) {
   if (!active) return null;
   return (
     <div className="h-0.5 w-full overflow-hidden rounded-full bg-muted" role="status" aria-label={t("正在刷新")}>
-      <div className="h-full w-1/3 rounded-full bg-primary" style={{ animation: "data-progress 1.2s ease-in-out infinite" }} />
+      <div className="loading-indicator h-full w-1/3 rounded-full bg-brand" style={{ animation: "data-progress 1.2s ease-in-out infinite" }} />
     </div>
   );
 }
@@ -267,11 +279,11 @@ function EmptyArt() {
 // py-6 而不是 py-10：上下各 40px 的留白在卡片里会变成一大块空白。
 export function EmptyState({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-2 px-4 py-6 text-center">
+    <div role="status" className="flex flex-col items-center gap-2 px-4 py-6 text-center">
       <EmptyArt />
       <div className="text-title-sm font-medium text-foreground">{title}</div>
       {hint ? <p className="max-w-sm text-label text-muted-foreground">{hint}</p> : null}
-      {action}
+      {action ? <div className="mt-1">{action}</div> : null}
     </div>
   );
 }
@@ -284,7 +296,7 @@ export function EmptyState({ title, hint, action }: { title: string; hint?: stri
  */
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div className="flex flex-col items-center gap-2 px-4 py-6 text-center">
+    <div role="alert" className="flex flex-col items-center gap-2 px-4 py-6 text-center">
       <CircleAlert className="size-5 text-destructive" />
       <p className="max-w-md text-label text-foreground">{message}</p>
       {onRetry ? (
@@ -312,7 +324,7 @@ export function Card({
 }) {
   const hasBody = children !== null && children !== undefined && children !== false;
   return (
-    <section className="rounded-2xl border border-border bg-card p-6">
+    <section className="rounded-2xl border border-surface-border bg-card p-6">
       {title || extra ? (
         <div className={`flex items-center justify-between gap-3${hasBody ? " mb-3" : ""}`}>
           {title ? <h2 className="text-title-sm font-semibold text-foreground">{title}</h2> : <span />}
@@ -328,27 +340,38 @@ export function Seg<T extends string>({
   value,
   options,
   onChange,
+  label,
 }: {
   value: T;
   options: Array<[T, string]>;
   onChange: (v: T) => void;
+  label?: string;
 }) {
   return (
-    <div className="inline-flex items-center rounded-md bg-muted p-0.5">
-      {options.map(([k, label]) => (
-        <button
-          key={k}
-          type="button"
-          aria-pressed={k === value}
-          className={cn(
-            "h-7 rounded-md px-3 text-label whitespace-nowrap transition-colors",
-            k === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
-          )}
-          onClick={() => onChange(k)}
-        >
-          {label}
-        </button>
-      ))}
+    <div
+      className="inline-flex items-center rounded-lg bg-muted p-0.5"
+      role={label ? "group" : undefined}
+      aria-label={label}
+    >
+      {options.map(([k, text]) => {
+        const active = k === value;
+        return (
+          <button
+            key={k}
+            type="button"
+            aria-pressed={active}
+            className={cn(
+              "h-7 rounded-md px-3 text-label whitespace-nowrap transition-colors",
+              active
+                ? "bg-card font-medium text-foreground ring-1 ring-surface-border dark:bg-surface-selected"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+            onClick={() => onChange(k)}
+          >
+            {text}
+          </button>
+        );
+      })}
     </div>
   );
 }

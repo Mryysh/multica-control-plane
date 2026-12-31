@@ -4,8 +4,8 @@ import type { ReactNode } from "react";
 import { CircleCheck, Info, TriangleAlert } from "lucide-react";
 
 const TONE = {
-  info: { box: "border-primary/20 bg-primary/5", icon: "text-primary", Icon: Info },
-  warn: { box: "border-warning/30 bg-warning/10", icon: "text-warning", Icon: TriangleAlert },
+  info: { box: "border-brand/20 bg-brand/5", icon: "text-brand", Icon: Info },
+  warn: { box: "border-warning/30 bg-warning/10", icon: "text-warning-strong", Icon: TriangleAlert },
   success: { box: "border-success/25 bg-success/5", icon: "text-success", Icon: CircleCheck },
   danger: { box: "border-destructive/25 bg-destructive/5", icon: "text-destructive", Icon: TriangleAlert },
 } as const;

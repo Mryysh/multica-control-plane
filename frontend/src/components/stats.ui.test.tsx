@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AttentionNote, StatsRank } from "./stats";
+import { AttentionNote, StatsKpis, StatsRank } from "./stats";
 import type { UsageReport } from "../lib/types";
 
 afterEach(cleanup);
@@ -14,6 +14,21 @@ function rankReport(): UsageReport {
     squad_members: [],
   } as unknown as UsageReport;
 }
+
+describe("KPI 环比语义", () => {
+  it("费用上升标红：费用与耗时一样按 inverse 着色", () => {
+    const report = {
+      active_window_days: 30,
+      totals: { cost_usd: 10, total_tokens: 100, run_seconds: 5, tasks: 2, cost_usd_ticks: 0 },
+      previous: { cost_usd: 5 },
+      daily: [],
+    } as unknown as UsageReport;
+    render(<StatsKpis u={report} />);
+    const delta = screen.getByTitle("较上一周期");
+    expect(delta.textContent).toBe("↑100%");
+    expect(delta.className).toContain("text-destructive");
+  });
+});
 
 describe("需要关注告警跳转", () => {
   it("告警分别跳运行时离线筛选、统计错误页签与价目未映射清单", () => {

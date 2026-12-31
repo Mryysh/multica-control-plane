@@ -74,7 +74,7 @@ export function UserMenu({
                   className={cn(
                     "flex h-7 flex-1 items-center justify-center rounded-md transition-colors",
                     theme === key
-                      ? "bg-foreground text-background"
+                      ? "bg-card text-foreground ring-1 ring-surface-border dark:bg-surface-selected"
                       : "text-muted-foreground hover:text-foreground",
                   )}
                   onClick={() => onTheme(key)}
@@ -101,7 +101,7 @@ export function UserMenu({
                     className={cn(
                       "flex h-7 flex-1 items-center justify-center rounded-md text-micro whitespace-nowrap transition-colors",
                       active
-                        ? "bg-foreground text-background"
+                        ? "bg-card font-medium text-foreground ring-1 ring-surface-border dark:bg-surface-selected"
                         : "text-muted-foreground hover:text-foreground",
                     )}
                     onClick={() => setLocale(item.value)}

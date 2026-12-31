@@ -219,6 +219,14 @@ const messages: Record<string, string> = {
   "采用 {key}": "Use {key}",
   "预览失败：{error}": "Preview failed: {error}",
   "（空名称）": "(empty name)",
+  "官方价优先，补充价目与别名兜底": "Official pricing first, with supplemental prices and alias fallback",
+  "没有匹配「{q}」的价目": "No prices match: {q}",
+  "没有已确认免费的价目": "No prices are confirmed free",
+  "还没有模型价目": "No model prices yet",
+  "换个模型名称搜索，或清除搜索条件查看全部价目。": "Try another model name, or clear the search to view all prices.",
+  "切换到「全部」可查看完整价目表。": "Switch to All to view the complete price list.",
+  "可点击右上角「新增价目」，或导入 JSON 价目文件。": "Use New price at the top right, or import a JSON price file.",
+  "查看全部": "View all",
 };
 
 export default messages;

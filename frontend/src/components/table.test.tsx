@@ -88,12 +88,25 @@ describe("PagedTable 可访问排序", () => {
     const firstTh = container.querySelector("thead th");
     expect(firstTh?.className).not.toContain("sticky");
     expect(firstTh?.firstElementChild?.className).toContain("items-center");
-    const tipIcon = firstTh?.querySelector("svg");
-    expect(tipIcon?.getAttribute("aria-label")).toBe("名称口径");
+    const tip = firstTh?.querySelector("[data-focus-ring]");
+    expect(tip?.getAttribute("aria-label")).toBe("名称口径");
+    const tipIcon = tip?.querySelector("svg");
+    expect(tipIcon?.getAttribute("aria-hidden")).toBe("true");
     expect(tipIcon?.getAttribute("class")).toMatch(/circle-(help|question)/);
     expect(screen.getByRole("columnheader", { name: "操作" })).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "更多操作" }).length).toBeGreaterThan(0);
     expect(screen.queryByText("···")).toBeNull();
+  });
+
+  it("空数据支持自定义空态，可点行支持键盘 Enter 触发", () => {
+    render(<PagedTable rows={[]} cols={cols} empty={<div>自定义空态</div>} />);
+    expect(screen.getByText("自定义空态")).toBeTruthy();
+    const onRow = vi.fn();
+    const { container } = render(<PagedTable rows={rows} cols={cols} rowKey={(x) => x.id} onRow={onRow} />);
+    const tr = container.querySelector("tbody tr") as HTMLElement;
+    expect(tr.getAttribute("tabindex")).toBe("0");
+    fireEvent.keyDown(tr, { key: "Enter" });
+    expect(onRow).toHaveBeenCalledWith(rows[0]);
   });
 
   it("行操作菜单挂在 body 上，不撑出表格容器滚动", () => {
@@ -128,7 +141,9 @@ describe("PagedTable 可访问排序", () => {
     expect(nav.className).toContain("mt-4");
     expect(nav.className).not.toContain("border-t");
     expect(q.getByRole("button", { name: /导出 CSV/ }).className).toContain("h-8");
-    expect(q.getByRole("button", { name: /导出 CSV/ }).className).toContain("bg-foreground");
+    // 导出是次要动作：每屏只留一个主操作，次操作使用描边按钮。
+    expect(q.getByRole("button", { name: /导出 CSV/ }).className).toContain("bg-card");
+    expect(q.getByRole("button", { name: /导出 CSV/ }).className).not.toContain("bg-foreground");
     expect(q.getByRole("button", { name: /10 条\/页/ }).className).toContain("h-8");
     expect(q.getByRole("button", { name: "下一页" }).className).toContain("h-8");
     fireEvent.click(q.getByRole("button", { name: "下一页" }));

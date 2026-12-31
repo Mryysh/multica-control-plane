@@ -533,7 +533,7 @@ function RuntimeChart({ daily, hours, heat, days }: { daily: DailyUsage[]; hours
           </div>
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={rows} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
+              <BarChart data={rows} margin={{ left: 0, right: 8, top: 8, bottom: 0 }} accessibilityLayer>
                 <CartesianGrid vertical={false} stroke="var(--border)" />
                 <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} ticks={xTicks} interval={0} />
                 <YAxis tickLine={false} axisLine={false} width={56} tickFormatter={(v: number) => fmtChart(v, metric)} />
@@ -565,8 +565,7 @@ function RuntimeChart({ daily, hours, heat, days }: { daily: DailyUsage[]; hours
                     dataKey={s.key}
                     stackId="runtime"
                     fill={s.color}
-                    radius={segments.length === 1 ? [4, 4, 4, 4] : i === 0 ? [0, 0, 4, 4] : i === segments.length - 1 ? [4, 4, 0, 0] : [0, 0, 0, 0]}
-                  >
+                    radius={segments.length === 1 ? [4, 4, 4, 4] : i === 0 ? [0, 0, 4, 4] : i === segments.length - 1 ? [4, 4, 0, 0] : [0, 0, 0, 0]} isAnimationActive={false}>
                     {/* 未满周画成半透明：这一周只统计了 N 天，高度不能和满周直接比。
                         tooltip 里另有文字标注。 */}
                     {rows.map((r) => (

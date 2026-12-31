@@ -518,7 +518,7 @@ function ClientActivityChart({ daily, days }: { daily: ClientUsageDay[]; days: n
       </div>
       <div className="h-48" role="img" aria-label={t("每日活跃成员构成堆叠柱")}>
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={rows} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
+          <BarChart data={rows} margin={{ left: 0, right: 8, top: 8, bottom: 0 }} accessibilityLayer>
             <CartesianGrid {...CHART_GRID} />
             <XAxis dataKey="label" {...CHART_AXIS} ticks={axisTicks(rows.map((r) => r.label))} interval={0} />
             <YAxis {...CHART_AXIS} width="auto" allowDecimals={false} />
@@ -553,8 +553,7 @@ function ClientActivityChart({ daily, days }: { daily: ClientUsageDay[]; days: n
                 stackId="clients"
                 fill={m.color}
                 maxBarSize={28}
-                radius={i === CLIENT_MIX.length - 1 ? CHART_BAR_RADIUS : [0, 0, 0, 0]}
-              />
+                radius={i === CLIENT_MIX.length - 1 ? CHART_BAR_RADIUS : [0, 0, 0, 0]} isAnimationActive={false} />
             ))}
           </BarChart>
         </ResponsiveContainer>

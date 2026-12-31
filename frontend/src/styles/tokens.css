@@ -33,7 +33,9 @@
     --color-input: var(--input);
     --color-border: var(--border);
     --color-destructive: var(--destructive);
+    --color-destructive-foreground: var(--destructive-foreground);
     --color-success: var(--success);
+    --color-success-strong: var(--success-strong);
     --color-warning: var(--warning);
     --color-warning-strong: var(--warning-strong);
     --color-info: var(--info);
@@ -196,6 +198,10 @@
     --accent: oklch(0.967 0.001 286.375);
     --accent-foreground: oklch(0.21 0.006 285.885);
     --destructive: oklch(0.577 0.245 27.325);
+    /* 语义色的文字版：浅色 success 在白底上仅 4.54:1、在页画布上 3.98:1，
+       小字环比需要更深一档；图标、圆点仍用 --success。 */
+    --success-strong: oklch(0.48 0.15 145);
+    --destructive-foreground: oklch(0.985 0 0);
     --border: oklch(0.945 0.003 286.32);
     /* 表格行线比普通边框深一档：general 边框在白底上几乎看不见，
        长表格没有可辨的行分隔，扫行时容易串行。 */
@@ -204,7 +210,9 @@
        界面显脏」的原因。 */
     --table-row-border: rgb(231 231 231);
     --input: oklch(0.92 0.004 286.32);
-    --ring: oklch(0.705 0.015 286.067);
+    /* 焦点环用品牌蓝：原灰色 ring 对白仅 2.63:1、对画布 2.31:1，低于 3:1。
+       品牌蓝对白 4.74:1、对画布 4.16:1，既过 WCAG 也承担「信号色」角色。 */
+    --ring: var(--brand);
     /* Brand-derived blue gradient (h=255 = brand hue). chart-1 equals brand
        so the most important series visually anchors to the product colour;
        chart-2..5 step lighter + less saturated so a stacked bar reads
@@ -252,7 +260,7 @@
     --sidebar-accent: oklch(0.958 0.002 286);
     --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
     --sidebar-border: oklch(0.93 0.004 286.32);
-    --sidebar-ring: oklch(0.705 0.015 286.067);
+    --sidebar-ring: var(--brand);
     --brand: oklch(0.56079497 0.19449888 256.41258418);
     --brand-foreground: oklch(0.985 0 0);
     --success: oklch(0.55 0.16 145);
@@ -306,10 +314,12 @@
     --accent: oklch(0.274 0.006 286.033);
     --accent-foreground: oklch(0.985 0 0);
     --destructive: oklch(0.704 0.191 22.216);
+    --success-strong: oklch(0.75 0.14 145);
+    --destructive-foreground: oklch(0.985 0 0);
     --border: oklch(1 0 0 / 6%);
     --table-row-border: rgb(255 255 255 / 20%);
     --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.552 0.016 285.938);
+    --ring: var(--brand);
     /* Dark mode mirrors light mode's "primary → secondary" gradient on the
        brand hue, but flips the lightness curve: the most important series
        is the brightest (so it pops on the dark background) and trailing
@@ -342,7 +352,7 @@
     --sidebar-accent: oklch(0.262 0.006 286.033);
     --sidebar-accent-foreground: oklch(0.985 0 0);
     --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.552 0.016 285.938);
+    --sidebar-ring: var(--brand);
     /* Brand also paints body-text links; keep it readable on dark surfaces. */
     --brand: oklch(0.65 0.16 255);
     --brand-foreground: oklch(0.985 0 0);

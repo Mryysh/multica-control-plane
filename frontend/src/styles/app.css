@@ -72,3 +72,34 @@ details[open] .disclosure-arrow {
 .table-scroll::-webkit-scrollbar-thumb:hover {
   background: var(--scrollbar-thumb-hover);
 }
+
+/* 键盘焦点：所有交互控件统一 2px 品牌蓝环（--ring 已指向品牌蓝，输入框沿用 focus:ring-2）。
+   放在未分层样式里，避免被 Tailwind 的 outline-none 工具类覆盖。 */
+/* 未聚焦时也把 outline-color 设为品牌蓝：按钮上的 transition-colors 会过渡 outline-color，
+   否则键盘聚焦瞬间焦点环会从 currentColor（近黑）渐变到品牌蓝，首帧不是品牌色。 */
+:where(a, button, summary, [role="button"], [role="tab"], [role="option"], [role="menuitem"], [role="menuitemradio"], [data-focus-ring]) {
+  outline-color: var(--brand);
+}
+:where(a, button, summary, [role="button"], [role="tab"], [role="option"], [role="menuitem"], [role="menuitemradio"], [data-focus-ring]):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--brand) 22%, transparent);
+}
+
+/* 减弱动效：状态变化直接到终态；加载条保留静态可见提示，不留在平移动画末端。 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .loading-indicator {
+    animation: none !important;
+    width: 100% !important;
+    opacity: 0.45;
+  }
+}

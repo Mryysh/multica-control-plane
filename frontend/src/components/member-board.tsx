@@ -212,9 +212,9 @@ function Trend({ rows, empty }: { rows: { label: string; created: number; done: 
                 );
               }}
             />
-            <Bar dataKey="created" name={t("新建")} fill="var(--chart-4)" maxBarSize={22} radius={[3, 3, 0, 0]} />
-            <Bar dataKey="done" name={t("已完成")} fill="var(--chart-1)" maxBarSize={22} radius={[3, 3, 0, 0]} />
-            <Line type="monotone" dataKey="total" name={t("合计")} stroke="var(--chart-2)" strokeWidth={2} dot={{ r: 3 }} activeDot={{ r: 4 }} />
+            <Bar dataKey="created" name={t("新建")} fill="var(--chart-4)" maxBarSize={22} radius={[3, 3, 0, 0]} isAnimationActive={false} />
+            <Bar dataKey="done" name={t("已完成")} fill="var(--chart-1)" maxBarSize={22} radius={[3, 3, 0, 0]} isAnimationActive={false} />
+            <Line type="monotone" dataKey="total" name={t("合计")} stroke="var(--chart-2)" strokeWidth={2} dot={{ r: 3 }} activeDot={{ r: 4 }} isAnimationActive={false} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>

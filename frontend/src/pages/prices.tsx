@@ -11,7 +11,7 @@ import { Button, btnClass } from "../components/button";
 import { Heading } from "../components/field";
 import { PagedTable, type Col } from "../components/table";
 import { Note } from "../components/note";
-import { Card, LoadingBar, SearchBox, Seg, Skeleton, ErrorState } from "../components/ui";
+import { Card, EmptyState, LoadingBar, SearchBox, Seg, Skeleton, ErrorState } from "../components/ui";
 
 const emptyPriceForm = { key: "", input: "", output: "", cache_read: "", cache_write: "", is_free: false };
 // 四段单价：输入、输出必填，缓存读取与缓存写入可留空（按 0 算）。
@@ -902,6 +902,7 @@ export function PricesPage({
         extra={
           <span className="flex flex-wrap items-center gap-2">
             <Seg
+              label={t("筛选")}
               value={filter}
               onChange={setFilter}
               options={
@@ -1027,6 +1028,39 @@ export function PricesPage({
         <PagedTable
           rows={items}
           cols={cols}
+          empty={
+            <EmptyState
+              title={
+                needle
+                  ? t("没有匹配「{q}」的价目", { q: q.trim() })
+                  : filter === "free"
+                    ? t("没有已确认免费的价目")
+                    : t("还没有模型价目")
+              }
+              hint={
+                needle
+                  ? t("换个模型名称搜索，或清除搜索条件查看全部价目。")
+                  : filter === "free"
+                    ? t("切换到「全部」可查看完整价目表。")
+                    : t("可点击右上角「新增价目」，或导入 JSON 价目文件。")
+              }
+              action={
+                needle ? (
+                  <Button variant="outline" size="md" onClick={() => setQ("")}>
+                    {t("清除搜索")}
+                  </Button>
+                ) : filter === "free" ? (
+                  <Button variant="outline" size="md" onClick={() => setFilter("all")}>
+                    {t("查看全部")}
+                  </Button>
+                ) : (
+                  <Button variant="outline" size="md" onClick={() => setImportOpen(true)}>
+                    {t("导入价目")}
+                  </Button>
+                )
+              }
+            />
+          }
           exportName={t("价目")}
           csvHeaders={[t("模型名称"), t("输入"), t("输出"), t("缓存读取"), t("缓存写入"), t("免费"), t("来源"), t("更新时间"), t("更新人")]}
           csv={(x) => [x.key, x.input, x.output, x.cache_read, x.cache_write, x.is_free ? t("是") : t("否"), priceSourceText(x.source), x.updated_at || "", x.updated_by || ""]}

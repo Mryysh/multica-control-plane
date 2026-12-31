@@ -14,12 +14,12 @@ const BASE =
 
 const VARIANT: Record<Variant, string> = {
   // 实心：页面上唯一的主操作（保存、导入、新建）
-  primary: "bg-foreground text-background hover:bg-foreground/85",
+  primary: "bg-foreground text-background hover:bg-foreground/85 active:bg-foreground/80",
   // 次按钮：白底 + 浅描边（深色下卡片底 + 10% 白描边），与参考站次按钮一致；
   // 比原来的灰底更清晰，又不会和实心黑主按钮抢层级。
-  outline: "border border-surface-border bg-card text-foreground hover:bg-muted",
-  ghost: "text-foreground hover:bg-muted",
-  danger: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
+  outline: "border border-surface-border bg-card text-foreground hover:bg-muted active:bg-muted",
+  ghost: "text-foreground hover:bg-muted active:bg-muted",
+  danger: "bg-destructive text-destructive-foreground hover:bg-destructive/90 active:bg-destructive/80",
   link: "text-primary hover:underline",
 };
 

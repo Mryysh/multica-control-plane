@@ -14,7 +14,7 @@ export const PAGE_META: Record<Page, [string, string]> = {
   clients: [t("客户端"), ""],
   stats: [t("统计"), ""],
   runs: [t("运行记录"), ""],
-  prices: [t("模型价目"), ""],
+  prices: [t("模型价目"), t("官方价优先，补充价目与别名兜底")],
   audit: [t("操作日志"), ""],
   ops: [t("运行监控"), ""],
 };

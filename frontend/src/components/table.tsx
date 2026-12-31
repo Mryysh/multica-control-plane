@@ -15,10 +15,13 @@ import { EmptyState } from "./ui";
 function InfoTip({ text }: { text: string }) {
   return (
     <span
-      className="inline-flex shrink-0 cursor-help items-center text-muted-foreground/60 hover:text-muted-foreground"
+      className="inline-flex shrink-0 cursor-help items-center text-muted-foreground hover:text-foreground"
       title={text}
+      tabIndex={0}
+      data-focus-ring
+      aria-label={text}
     >
-      <CircleHelp className="size-3.5" aria-label={text} />
+      <CircleHelp className="size-3.5" aria-hidden="true" />
     </span>
   );
 }
@@ -95,6 +98,7 @@ export function PagedTable<T>({
   rowActions,
   summary,
   prepend,
+  empty,
   initialSort,
   onSortChange,
 }: {
@@ -129,6 +133,8 @@ export function PagedTable<T>({
   summary?: Record<string, string>;
   /** 插在表体最前面的一行或多行（新增行），不参与排序与分页。 */
   prepend?: ReactNode;
+  /** 空数据时的展示；不传用默认空态。有搜索/筛选的表格应传入带恢复动作的空态。 */
+  empty?: ReactNode;
 }) {
   const [sortKey, setSortKey] = useState(initialSort?.key ?? "");
   const [dir, setDir] = useState<"asc" | "desc">(initialSort?.dir ?? "desc");
@@ -201,7 +207,7 @@ export function PagedTable<T>({
   const fixed = cols.every((c) => c.width);
 
   // 有 prepend（新增行）时即使没有数据也要把表画出来，否则「新增」点了没反应。
-  if (!rows.length && !prepend) return <EmptyState title={t("没有符合条件的数据")} />;
+  if (!rows.length && !prepend) return <>{empty ?? <EmptyState title={t("没有符合条件的数据")} />}</>;
 
   return (
     <div>
@@ -273,6 +279,8 @@ export function PagedTable<T>({
               return (
                 <Fragment key={key}>
                   <tr
+                    tabIndex={clickable ? 0 : undefined}
+                    aria-expanded={detail ? expanded : undefined}
                     className={`border-b border-table-row-border last:border-b-0 ${clickable ? "cursor-pointer hover:bg-muted/40" : ""} ${expanded ? "bg-muted/30" : ""}`}
                     onClick={
                       detail
@@ -280,6 +288,17 @@ export function PagedTable<T>({
                         : onRow
                           ? () => onRow(row)
                           : undefined
+                    }
+                    onKeyDown={
+                      clickable
+                        ? (e) => {
+                            if (e.target !== e.currentTarget) return;
+                            if (e.key !== "Enter" && e.key !== " ") return;
+                            e.preventDefault();
+                            if (detail) setOpen(expanded ? "" : key);
+                            else onRow?.(row);
+                          }
+                        : undefined
                     }
                   >
                     {cols.map((c) => (
@@ -293,6 +312,8 @@ export function PagedTable<T>({
                           type="button"
                           aria-label={t("更多操作")}
                           title={t("更多操作")}
+                          aria-haspopup="menu"
+                          aria-expanded={menu?.key === key}
                           data-row-actions="true"
                           className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
                           onClick={(e) => {

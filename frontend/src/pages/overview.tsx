@@ -115,7 +115,7 @@ export function OverviewPage({ days, reload, noCache, onNavigate }: PageProps) {
           <Card
             title={<Heading>{t("任务进度")}</Heading>}
             extra={
-              <Button variant="primary" size="md" onClick={() => onNavigate("projects")}>
+              <Button variant="outline" size="md" onClick={() => onNavigate("projects")}>
                 {t("按项目查看")}
               </Button>
             }

@@ -60,6 +60,13 @@ const messages: Record<string, string> = {
   "没有归属小队的运行": "Runs without a squad",
   "需要登录": "Sign-in required",
   "加载失败": "Failed to load",
+  "较上一周期": "vs previous period",
+  "指标": "Metric",
+  "粒度": "Granularity",
+  "跳至主要内容": "Skip to main content",
+  "主导航": "Main navigation",
+  "关闭导航": "Close navigation",
+  "筛选": "Filter",
 };
 
 export default messages;

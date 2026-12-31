@@ -165,7 +165,7 @@ function RunMonitorCard({ report }: { report: RunMonitor | null }) {
       </div>
       <div className="mt-3 h-44">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={rows} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
+          <BarChart data={rows} margin={{ left: 0, right: 8, top: 8, bottom: 0 }} accessibilityLayer>
             <CartesianGrid {...CHART_GRID} />
             <XAxis dataKey="label" {...CHART_AXIS} ticks={axisTicks(rows.map((r) => r.label))} interval={0} />
             <YAxis {...CHART_AXIS} width="auto" allowDecimals={false} />
@@ -185,8 +185,8 @@ function RunMonitorCard({ report }: { report: RunMonitor | null }) {
                 );
               }}
             />
-            <Bar dataKey="completed" stackId="runs" fill="var(--chart-1)" />
-            <Bar dataKey="failed" stackId="runs" fill="var(--chart-fail)" radius={CHART_BAR_RADIUS} />
+            <Bar dataKey="completed" stackId="runs" fill="var(--chart-1)" isAnimationActive={false} />
+            <Bar dataKey="failed" stackId="runs" fill="var(--chart-fail)" radius={CHART_BAR_RADIUS} isAnimationActive={false} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -317,7 +317,7 @@ function Queue({ ops }: { ops: OpsView }) {
 
 function Failures({ report, onNavigate }: { report: ErrorReport | null; onNavigate: (page: Page, q?: string, tab?: StatsTab) => void }) {
   const extra = (
-    <Button variant="primary" size="md" onClick={() => onNavigate("stats", undefined, "errors")}>
+    <Button variant="outline" size="md" onClick={() => onNavigate("stats", undefined, "errors")}>
       {t("查看错误页")}
     </Button>
   );
@@ -387,6 +387,7 @@ function Failures({ report, onNavigate }: { report: ErrorReport | null; onNaviga
           <div className="mt-1.5 h-28">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
+                accessibilityLayer
                 data={daily.map((d) => ({ label: fmtAxisDate(d.date), failed: d.failed, runs: d.total }))}
                 margin={{ left: 0, right: 8, top: 8, bottom: 0 }}
               >
@@ -395,9 +396,9 @@ function Failures({ report, onNavigate }: { report: ErrorReport | null; onNaviga
                 <YAxis {...CHART_AXIS} width="auto" allowDecimals={false} />
                 <Tooltip {...CHART_TOOLTIP} />
                 {hasFailure ? (
-                  <Bar dataKey="failed" name={t("失败")} fill="var(--chart-fail)" radius={CHART_BAR_RADIUS} />
+                  <Bar dataKey="failed" name={t("失败")} fill="var(--chart-fail)" radius={CHART_BAR_RADIUS} isAnimationActive={false} />
                 ) : (
-                  <Bar dataKey="runs" name={t("运行数")} fill="var(--chart-1)" radius={CHART_BAR_RADIUS} />
+                  <Bar dataKey="runs" name={t("运行数")} fill="var(--chart-1)" radius={CHART_BAR_RADIUS} isAnimationActive={false} />
                 )}
               </BarChart>
             </ResponsiveContainer>

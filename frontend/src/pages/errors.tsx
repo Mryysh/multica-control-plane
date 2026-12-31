@@ -116,7 +116,7 @@ function ErrorTrend({ daily, days }: { daily: FailureDay[]; days: number }) {
       </div>
       <div className="h-64">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={rows} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
+          <BarChart data={rows} margin={{ left: 0, right: 8, top: 8, bottom: 0 }} accessibilityLayer>
             <CartesianGrid {...CHART_GRID} />
             <XAxis dataKey="label" {...CHART_AXIS} ticks={axisTicks(rows.map((r) => r.label))} interval={0} />
             <YAxis {...CHART_AXIS} width="auto" allowDecimals={false} />
@@ -147,8 +147,7 @@ function ErrorTrend({ daily, days }: { daily: FailureDay[]; days: number }) {
                 stackId="errors"
                 fill={classColor(c)}
                 // 与 Multica 一致：堆叠只有顶段上圆角。
-                radius={i === classes.length - 1 ? CHART_BAR_RADIUS : [0, 0, 0, 0]}
-              />
+                radius={i === classes.length - 1 ? CHART_BAR_RADIUS : [0, 0, 0, 0]} isAnimationActive={false} />
             ))}
           </BarChart>
         </ResponsiveContainer>

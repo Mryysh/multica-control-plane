@@ -88,12 +88,19 @@ export function AttentionNote({ u, onNavigate }: { u: UsageReport; onNavigate?: 
   if (!alerts.length) return null;
   return (
     <Note tone="warn">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">{t("需要关注")}</span>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <span className="font-medium text-warning-strong">{t("需要关注")}</span>
+        <span className="hidden h-3.5 w-px bg-warning/40 sm:inline-block" aria-hidden="true" />
         {alerts.map((a) => (
-          <Button key={a.key} variant="outline" size="md" onClick={() => onNavigate?.(a.page, a.q, a.tab, a.extra)}>
+          <button
+            key={a.key}
+            type="button"
+            onClick={() => onNavigate?.(a.page, a.q, a.tab, a.extra)}
+            className="inline-flex items-center gap-0.5 rounded-sm text-label text-foreground underline decoration-warning/60 underline-offset-4 transition-colors hover:decoration-foreground"
+          >
             {a.label}
-          </Button>
+            <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
+          </button>
         ))}
       </div>
     </Note>
@@ -149,7 +156,8 @@ export function StatsKpis({ u, squadId = "", squadName = "" }: { u: UsageReport;
       <Kpi
         label={t("费用 · 近 {days} 天", { days })}
         value={fmtUsd(totals?.cost_usd)}
-        delta={<Delta now={totals?.cost_usd || 0} prev={prev?.cost_usd} />}
+        // 费用越高越差：与耗时一样按 inverse 着色（上升标红、下降标绿）。
+        delta={<Delta now={totals?.cost_usd || 0} prev={prev?.cost_usd} inverse />}
         spark={daily.map((d) => d.cost_usd)}
         hint={
           squadHint ? (
@@ -258,9 +266,9 @@ function DailyChart({ daily, days }: { daily: UsageReport["daily"]; days: number
       title={<Heading>{title}</Heading>}
       extra={
         <div className="flex flex-wrap gap-2">
-          <Seg value={metric} onChange={setMetric} options={[["tokens", "Token"], ["cost", t("费用")], ["run", t("耗时")], ["tasks", t("运行数")]]} />
+          <Seg label={t("指标")} value={metric} onChange={setMetric} options={[["tokens", "Token"], ["cost", t("费用")], ["run", t("耗时")], ["tasks", t("运行数")]]} />
           {range.weekly && !weeklyOnly ? (
-            <Seg value={dim} onChange={setDim} options={[["daily", t("按天")], ["weekly", t("按周")]]} />
+            <Seg label={t("粒度")} value={dim} onChange={setDim} options={[["daily", t("按天")], ["weekly", t("按周")]]} />
           ) : null}
         </div>
       }
@@ -671,7 +679,7 @@ export function RuntimeFleetCard({ u, onNavigate }: { u: UsageReport; onNavigate
       title={<Heading>{t("运行时")}</Heading>}
       extra={
         onNavigate ? (
-          <Button variant="primary" size="md" onClick={() => onNavigate("runtimes")}>
+          <Button variant="outline" size="md" onClick={() => onNavigate("runtimes")}>
             {t("查看运行时")}
           </Button>
         ) : null
@@ -803,7 +811,7 @@ export function RuntimeFleetPanels({ u }: { u: UsageReport }) {
           {bucketRows.some((b) => b.count > 0) ? (
             <div className="h-44" role="img" aria-label={t("运行时耗时区间分布")}>
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={bucketRows} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
+                <BarChart data={bucketRows} margin={{ left: 0, right: 8, top: 8, bottom: 0 }} accessibilityLayer>
                   <CartesianGrid {...CHART_GRID} />
                   <XAxis dataKey="label" {...CHART_AXIS} interval={0} />
                   <YAxis {...CHART_AXIS} width="auto" allowDecimals={false} />
@@ -823,7 +831,7 @@ export function RuntimeFleetPanels({ u }: { u: UsageReport }) {
                       );
                     }}
                   />
-                  <Bar dataKey="count" name={t("运行数")} fill="var(--chart-1)" maxBarSize={40} radius={CHART_BAR_RADIUS} />
+                  <Bar dataKey="count" name={t("运行数")} fill="var(--chart-1)" maxBarSize={40} radius={CHART_BAR_RADIUS} isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -836,7 +844,7 @@ export function RuntimeFleetPanels({ u }: { u: UsageReport }) {
           {weekTotal > 0 ? (
             <div className="h-44" role="img" aria-label={t("运行时长按星期分布")}>
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={week} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
+                <BarChart data={week} margin={{ left: 0, right: 8, top: 8, bottom: 0 }} accessibilityLayer>
                   <CartesianGrid {...CHART_GRID} />
                   <XAxis dataKey="name" {...CHART_AXIS} interval={0} />
                   <YAxis {...CHART_AXIS} width={54} tickFormatter={(v: number) => fmtDur(v)} />
@@ -855,7 +863,7 @@ export function RuntimeFleetPanels({ u }: { u: UsageReport }) {
                       );
                     }}
                   />
-                  <Bar dataKey="seconds" name={t("运行时长")} fill="var(--chart-1)" maxBarSize={28} radius={CHART_BAR_RADIUS} />
+                  <Bar dataKey="seconds" name={t("运行时长")} fill="var(--chart-1)" maxBarSize={28} radius={CHART_BAR_RADIUS} isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

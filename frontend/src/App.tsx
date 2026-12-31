@@ -41,7 +41,6 @@ import { t } from "./i18n";
 const AgentsPage = lazy(() => import("./pages/agents").then((m) => ({ default: m.AgentsPage })));
 const AuditPage = lazy(() => import("./pages/audit").then((m) => ({ default: m.AuditPage })));
 const ClientsPage = lazy(() => import("./pages/clients").then((m) => ({ default: m.ClientsPage })));
-const ErrorsPage = lazy(() => import("./pages/errors").then((m) => ({ default: m.ErrorsPage })));
 const MembersPage = lazy(() => import("./pages/members").then((m) => ({ default: m.MembersPage })));
 const OpsPage = lazy(() => import("./pages/ops").then((m) => ({ default: m.OpsPage })));
 const OverviewPage = lazy(() => import("./pages/overview").then((m) => ({ default: m.OverviewPage })));
@@ -49,8 +48,12 @@ const PricesPage = lazy(() => import("./pages/prices").then((m) => ({ default: m
 const ProjectsPage = lazy(() => import("./pages/projects").then((m) => ({ default: m.ProjectsPage })));
 const RuntimesPage = lazy(() => import("./pages/runtimes").then((m) => ({ default: m.RuntimesPage })));
 const RunsPage = lazy(() => import("./pages/runs").then((m) => ({ default: m.RunsPage })));
-const UsagePage = lazy(() => import("./pages/usage").then((m) => ({ default: m.UsagePage })));
 const WorkspacesPage = lazy(() => import("./pages/workspaces").then((m) => ({ default: m.WorkspacesPage })));
+
+// 统计页的两个页签单独懒加载，并在页签下再包一层 Suspense：
+// 切页签时只替换面板、不卸载 Tabs，键盘焦点留在当前页签上。
+const ErrorsPage = lazy(() => import("./pages/errors").then((m) => ({ default: m.ErrorsPage })));
+const UsagePage = lazy(() => import("./pages/usage").then((m) => ({ default: m.UsagePage })));
 
 // 一级导航按任务域分组：统计分析看数、AI 资源管理管分发、平台运营管权限与价格、运行监控看服务状态。
 // 「设置」不再单设一组——权限、价格、反馈各有归属，避免什么都往里塞。
@@ -137,11 +140,12 @@ function groupIdOfPage(page: Page) {
   return NAV_GROUPS.find((group) => group.items.some((item) => item.matches.includes(page)))?.id;
 }
 
+// 分组名与侧栏保持一致：侧栏把价格与审计放在「治理」下，运行监控单独一项。
 const COMMAND_ITEMS: CommandItem[] = [
   { page: "overview", label: t("总览"), group: t("导航") },
   ...STATS_NAV.map(([page, label]) => ({ page, label, group: t("统计分析") })),
-  ...OBSERVABILITY_NAV.map(([page, label]) => ({ page, label, group: t("可观测") })),
-  ...PLATFORM_NAV.map(([page, label]) => ({ page, label, group: t("平台运营") })),
+  ...PLATFORM_NAV.map(([page, label]) => ({ page, label, group: t("治理") })),
+  ...OBSERVABILITY_NAV.map(([page, label]) => ({ page, label, group: t("运行监控") })),
 ];
 
 // 登录是独立页面：未登录访问任何页面都换到 /login，登录后再回看板。
@@ -333,6 +337,7 @@ export function App() {
 
   useEffect(() => watchGeneratedAt(setDataAt), []);
 
+
   useEffect(() => {
     const onPop = () => {
       const params = new URLSearchParams(location.search);
@@ -353,29 +358,39 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    let live = true;
+    let sessionChecked = false;
     setUnauthorizedHandler(() => {
       // 已在登录页时，启动请求 /api/me 的 401 是预期状态，不显示「已过期」错误。
-      if (location.pathname !== LOGIN_PATH) gotoLogin(t("登录已过期，请重新登录。"), false);
+      if (location.pathname === LOGIN_PATH) return;
+      // 首次会话探测的 401 只说明「尚未登录」，不是会话过期；
+      // 登录成功后其它请求再 401 才提示过期。
+      gotoLogin(sessionChecked ? t("登录已过期，请重新登录。") : "", false);
     });
-    let live = true;
     (async () => {
-      const cfg = await api<AuthConfig>("/api/auth/config").catch(() => null);
-      if (!live) return;
-      setAuth(cfg);
-      // 侧栏显示登录人；401 会把页面换到 /login。
       try {
-        const r = await getJSON<Me>("/api/me");
+        const cfg = await api<AuthConfig>("/api/auth/config").catch(() => null);
         if (!live) return;
-        setMe(r);
-        if (r.user && r.user !== "unknown") {
-          // 已经有会话还停在登录页，就回看板。
-          if (location.pathname === LOGIN_PATH) {
-            history.replaceState({}, "", "/");
-            setNeedLogin(false);
+        setAuth(cfg);
+        // 侧栏显示登录人；401 会把页面换到 /login。
+        try {
+          const r = await getJSON<Me>("/api/me");
+          if (!live) return;
+          setMe(r);
+          sessionChecked = true;
+          if (r.user && r.user !== "unknown") {
+            // 已经有会话还停在登录页，就回看板。
+            if (location.pathname === LOGIN_PATH) {
+              history.replaceState({}, "", "/");
+              setNeedLogin(false);
+            }
           }
+        } catch {
+          // 401 已由 unauthorized 处理器换到登录页
         }
-      } catch {
-        // 401 已由 unauthorized 处理器换到登录页
+      } finally {
+        // 探测结束（成功或 401）后再把后续 401 当作会话过期。
+        sessionChecked = true;
       }
     })();
     return () => {
@@ -549,6 +564,32 @@ export function App() {
     return () => window.clearInterval(timer);
   }, [autoRefresh, showStatsTime]);
 
+  // 抽屉与时间范围下拉支持 Esc / 点外关闭；放在条件分支之前，保证 hook 顺序稳定。
+  const rangeRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!navOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setNavOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [navOpen]);
+  useEffect(() => {
+    if (!rangeOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (!rangeRef.current?.contains(e.target as Node)) setRangeOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setRangeOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [rangeOpen]);
+
   if (needLogin) {
     return (
       <LoginPage
@@ -580,13 +621,17 @@ export function App() {
         key={item.page}
         type="button"
         aria-current={active ? "page" : undefined}
-        className={`inline-flex h-8 w-full items-center gap-2 rounded-lg text-left text-body transition-colors ${
+        className={`relative inline-flex h-8 w-full items-center gap-2 rounded-lg text-left text-body transition-colors ${
           nested ? "pr-3 pl-8" : "px-3"
-        } ${active ? "bg-sidebar-accent font-medium text-foreground" : "font-normal text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground"}`}
+        } ${
+          active
+            ? "bg-sidebar-accent font-medium text-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-brand"
+            : "font-normal text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground"
+        }`}
         onClick={() => goto(item.page)}
       >
         {Icon ? (
-          <Icon className="size-4 shrink-0" />
+          <Icon className={`size-4 shrink-0 ${active ? "text-brand" : ""}`} />
         ) : (
           <span className={`size-1.5 shrink-0 rounded-full ${active ? "bg-brand" : "bg-muted-foreground/40"}`} />
         )}
@@ -599,9 +644,23 @@ export function App() {
     <div className="flex h-full flex-col bg-app-shell text-foreground">
       {/* 全宽顶栏：品牌固定在最上方，侧栏从顶栏下方开始。
           账号入口留在侧栏左下角——管理后台的惯例位置，不随顶栏走。 */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:border focus:border-surface-border focus:bg-card focus:px-3 focus:py-2 focus:text-label focus:shadow-[var(--floating-shadow)]"
+      >
+        {t("跳至主要内容")}
+      </a>
       <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4">
         <div className="flex min-w-0 items-center gap-2.5">
-          <Button variant="ghost" size="sm" className="lg:hidden" aria-label={t("打开导航")} onClick={() => setNavOpen(true)}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="lg:hidden"
+            aria-label={t("打开导航")}
+            aria-expanded={navOpen}
+            aria-controls="app-sidebar"
+            onClick={() => setNavOpen(true)}
+          >
             <Menu className="size-4" />
           </Button>
           <span className="grid size-6 shrink-0 place-items-center rounded-md bg-brand/12 text-brand" aria-hidden="true">
@@ -616,14 +675,30 @@ export function App() {
           <div className="fixed inset-0 z-30 bg-black/30 lg:hidden" aria-hidden="true" onClick={() => setNavOpen(false)} />
         ) : null}
         <aside
-          className={`fixed inset-y-0 left-0 top-14 z-40 flex w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-transform duration-200 lg:static lg:top-0 lg:translate-x-0 ${
+          id="app-sidebar"
+          className={`fixed inset-y-0 left-0 top-12 z-40 flex w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-transform duration-200 lg:static lg:top-0 lg:translate-x-0 ${
             navOpen ? "translate-x-0" : "-translate-x-full"
           }`}
         >
-        <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-2 pt-3">
+        <div className="flex items-center justify-between px-4 pt-3 lg:hidden">
+          <span className="text-label font-medium text-muted-foreground">{t("导航")}</span>
+          <button
+            type="button"
+            aria-label={t("关闭导航")}
+            className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
+            onClick={() => setNavOpen(false)}
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        </div>
+        <nav aria-label={t("主导航")} className="flex flex-1 flex-col gap-1 overflow-y-auto px-2 pt-3">
           {visibleGroups.map((group) => {
             if (group.items.length === 1 && !group.label) {
-              return <div key={group.id}>{renderNavItem(group.items[0])}</div>;
+              return (
+                <div key={group.id} className={group.id === "observability" ? "mt-1 border-t border-sidebar-border pt-1" : undefined}>
+                  {renderNavItem(group.items[0])}
+                </div>
+              );
             }
             const GroupIcon = group.icon;
             return (
@@ -649,8 +724,8 @@ export function App() {
       {/* scrollbar-gutter: stable：内容超高的页面会出现 15px 经典滚动条，
           导致卡片宽度在 1137 / 1152 之间跳变、切页时整页左右抖动。
           预留滚动条槽位后所有页面宽度一致。 */}
-      <main className="min-w-0 flex-1 overflow-auto bg-page-canvas [scrollbar-gutter:stable]">
-        <section className="px-6 py-6">
+      <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 overflow-auto bg-page-canvas outline-none [scrollbar-gutter:stable]">
+        <section className="px-4 py-5 sm:px-6 sm:py-6">
           <Suspense fallback={<Skeleton cards={4} />}>
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
@@ -687,8 +762,15 @@ export function App() {
                 </>
               ) : null}
               {showStatsTime ? (
-                <div className="relative">
-                  <Button variant="outline" size="md" aria-expanded={rangeOpen} aria-haspopup="listbox" onClick={() => setRangeOpen(!rangeOpen)}>
+                <div className="relative" ref={rangeRef}>
+                  <Button
+                    variant="outline"
+                    size="md"
+                    aria-expanded={rangeOpen}
+                    aria-haspopup="listbox"
+                    aria-controls={rangeOpen ? "time-range-menu" : undefined}
+                    onClick={() => setRangeOpen(!rangeOpen)}
+                  >
                     <Calendar className="size-3.5" />
                     {range.label}
                     {/* 下拉指向：没有这个箭头，用户不知道点开有选项 */}
@@ -696,6 +778,7 @@ export function App() {
                   </Button>
                   {rangeOpen ? (
                     <div
+                      id="time-range-menu"
                       role="listbox"
                       className="absolute right-0 z-20 mt-1 w-32 rounded-lg border border-surface-border bg-popover p-1 shadow-[var(--floating-shadow)]"
                     >
@@ -729,7 +812,7 @@ export function App() {
                     type="checkbox"
                     checked={autoRefresh}
                     onChange={(e) => setAutoRefresh(e.target.checked)}
-                    className="size-3.5 accent-foreground"
+                    className="size-3.5 accent-brand"
                   />
                   {t("自动刷新")}
                 </label>
@@ -768,11 +851,13 @@ export function App() {
                 ]}
                 onChange={changeStatsTab}
               />
-              {statsTab === "usage" ? (
-                <UsagePage days={days} reload={tick} noCache={noCache} query={query} onQuery={changeQuery} onNavigate={goto} projectId={projectId} squadId={squadId} squadName={(reportFilterOptions?.squads || []).find((s) => s.id === squadId)?.name || ""} />
-              ) : (
-                <ErrorsPage days={days} reload={tick} noCache={noCache} onNavigate={goto} projectId={projectId} squadId={squadId} />
-              )}
+              <Suspense fallback={<Skeleton cards={4} />}>
+                {statsTab === "usage" ? (
+                  <UsagePage days={days} reload={tick} noCache={noCache} query={query} onQuery={changeQuery} onNavigate={goto} projectId={projectId} squadId={squadId} squadName={(reportFilterOptions?.squads || []).find((s) => s.id === squadId)?.name || ""} />
+                ) : (
+                  <ErrorsPage days={days} reload={tick} noCache={noCache} onNavigate={goto} projectId={projectId} squadId={squadId} />
+                )}
+              </Suspense>
             </div>
           ) : null}
           {page === "runs" ? (

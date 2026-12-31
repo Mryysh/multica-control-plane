@@ -469,7 +469,7 @@ function DaemonVersionChart({
     <div className="space-y-2">
       <div className="h-48">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={rows} margin={{ left: 0, right: 8, top: 8, bottom: 0 }} barCategoryGap="25%" maxBarSize={56}>
+          <BarChart data={rows} margin={{ left: 0, right: 8, top: 8, bottom: 0 }} barCategoryGap="25%" maxBarSize={56} accessibilityLayer>
             <CartesianGrid {...CHART_GRID} />
             <XAxis dataKey="label" {...CHART_AXIS} ticks={axisTicks(rows.map((r) => r.label))} interval={0} />
             <YAxis
@@ -539,8 +539,7 @@ function DaemonVersionChart({
                 name={s.version}
                 stackId="daemon"
                 fill={s.color}
-                radius={i === stack.length - 1 ? CHART_BAR_RADIUS : undefined}
-              />
+                radius={i === stack.length - 1 ? CHART_BAR_RADIUS : undefined} isAnimationActive={false} />
             ))}
           </BarChart>
         </ResponsiveContainer>
