@@ -190,7 +190,8 @@ export function UsagePage({ days, reload, noCache, query, onQuery, onNavigate, p
     <div className="space-y-4">
       <LoadingBar active={loading} />
       <StatsKpis u={data} squadId={squadId} squadName={squadName} />
-      <StatsTrend u={data} onOpenRuns={() => onNavigate("runs")} />
+      {/* 运行记录接口暂不支持工作区过滤：工作区作用域下不提供会悄悄跳出作用域的入口。 */}
+      <StatsTrend u={data} onOpenRuns={workspaceId ? undefined : () => onNavigate("runs")} />
       <TableCard
         title={<Heading>{t("分类明细")}</Heading>}
         toolbar={

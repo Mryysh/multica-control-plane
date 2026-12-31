@@ -79,7 +79,8 @@ export function ErrorsPage({ days, reload, noCache, projectId = "", squadId = ""
         <>
           <ErrorTrend daily={data.daily || []} days={days} />
           <FailureMix report={data} />
-          <Offenders rows={agents} squads={squads} squadId={squadId} onNavigate={onNavigate} />
+          {/* 工作区作用域下运行记录无法按工作区过滤，失败智能体行不提供跨作用域跳转。 */}
+          <Offenders rows={agents} squads={squads} squadId={squadId} onNavigate={workspaceId ? undefined : onNavigate} />
         </>
       )}
     </div>
